@@ -115,3 +115,6 @@ label.chk input{width:22px;height:22px;flex:none}
 .mt .pf{display:grid;justify-items:center;gap:2px;text-decoration:none;color:var(--muted)}
 .mt .pf img{width:72px;height:72px;object-fit:cover;border-radius:8px;background:#fff}
 .mt .pf small{font-size:11px}
+.ub.cf{background:#ffe0cc;border-color:#c25400;color:#4a1f00}
+.mt .ocr{margin:0;font-size:14px;color:var(--emd);font-weight:600}
+.mt .ocr:empty{display:none}

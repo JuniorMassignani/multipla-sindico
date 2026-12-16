@@ -245,6 +245,7 @@ function anterior(a,ref,tipo){
 function uStatus(a,ref){
   const l=leitOf(a.id,ref);if(!l)return'';
   const need=meters(a);
+  if(need.some(t=>l['conf_'+t]||l['ler_'+t]))return'cf';
   const done=need.filter(t=>l[t]!=null&&(l['foto_'+t]||l.obs==='importado'));
   return done.length===need.length?'ok':(l.gas!=null||l.agua!=null)?'pa':'';
 }
@@ -260,7 +261,7 @@ async function prefetchPrev(){
   }
 }
 function renderLei(){
-  setTimeout(prefetchPrev,1500);
+  setTimeout(prefetchPrev,1500);setTimeout(lerPendentes,2500);
   const list=condos.filter(c=>c.leitura).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
   if(!list.length){$('#llist').innerHTML='<div class="empty">Nenhum condomínio marcado para Leituras.</div>';return}
   $('#llist').innerHTML=list.map(c=>{
@@ -285,7 +286,7 @@ function openGrid(c){
 function drawGrid(){
   const q=$('#lgq').value.trim().toLowerCase();
   const aps=aptsOf(lcur.c.id).filter(a=>!q||aptName(a).toLowerCase().includes(q));
-  $('#lgl').innerHTML=aps.map(a=>{const s=uStatus(a,lcur.ref);return `<button type="button" class="ub ${s}" data-a="${esc(a.id)}">${esc(aptName(a))}<small>${s==='ok'?'Lida':s==='pa'?'Incompleta':'Pendente'}</small></button>`}).join('')||'<p class="muted">Nenhuma unidade.</p>';
+  $('#lgl').innerHTML=aps.map(a=>{const s=uStatus(a,lcur.ref);return `<button type="button" class="ub ${s}" data-a="${esc(a.id)}">${esc(aptName(a))}<small>${s==='ok'?'Lida':s==='pa'?'Incompleta':s==='cf'?'Conferir':'Pendente'}</small></button>`}).join('')||'<p class="muted">Nenhuma unidade.</p>';
 }
 $('#lgq').addEventListener('input',drawGrid);
 $('#lgl').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=aptos.find(x=>x.id===b.dataset.a);if(a)openUnit(a)});
@@ -294,7 +295,7 @@ $('#lgl').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
 let lu=null;
 function openUnit(a){
   const l=leitOf(a.id,lcur.ref)||{};
-  lu={a,l,pend:{},fotos:{gas:l.foto_gas||null,agua:l.foto_agua||null},urls:[]};
+  lu={a,l,pend:{},auto:{},fotos:{gas:l.foto_gas||null,agua:l.foto_agua||null},urls:[]};
   $('#lut').textContent='Unidade '+aptName(a);$('#lus').textContent=lcur.c.nome+' · '+refName(lcur.ref);$('#luerr').textContent='';
   const pr=prevRef(lcur.ref),pl=leitOf(a.id,pr)||{};
   $('#lum').innerHTML=meters(a).map(t=>{const an=anterior(a,lcur.ref,t);return `<div class="mt" data-t="${t}">
@@ -303,6 +304,7 @@ function openUnit(a){
 <div class="ph"><img alt="" data-img="${t}" hidden><button type="button" class="pri" data-f="${t}">Foto do medidor</button></div>
 <label>Leitura atual<input name="${t}" inputmode="decimal" autocomplete="off" value="${l[t]??''}"></label>
 <div class="cs" data-cs="${t}"></div>
+<p class="ocr" data-ocr="${t}">${l['ler_'+t]?'Foto salva. O número será lido quando tiver internet.':l['conf_'+t]?(l[t]!=null?'Número lido pela foto. Confira antes de salvar.':'Não consegui ler a foto. Digite o número.'):''}</p>
 </div>`}).join('');
   for(const el of $('#lum').querySelectorAll('[data-pimg]'))S.fileUrl(el.dataset.pimg).then(u=>{if(u){el.src=u;el.closest('a').href=u}else el.closest('a').remove()});
   for(const t of meters(a)){showPh(t);calc(t)}
@@ -328,7 +330,57 @@ $('#lfile').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f||!lu)return;
   const blob=await compress(f);if(lu.pend[lft])URL.revokeObjectURL(lu.pend[lft].url);
   lu.pend[lft]={blob,url:URL.createObjectURL(blob)};showPh(lft);
+  const t=lft,cur=lu,inp=$('#lufrm')[t],msg=$(`#lum [data-ocr="${t}"]`);
+  if(!navigator.onLine){msg.textContent='Sem internet: pode salvar só com a foto. O número será lido depois.';return}
+  msg.textContent='Lendo o número da foto...';
+  const r=await ocr(blob,t,anterior(cur.a,lcur.ref,t));
+  if(lu!==cur||!$('#lu').open)return;
+  if(r&&r.leitura!=null){
+    if(inp.value.trim()===''||cur.auto[t]===inp.value.trim()){inp.value=r.leitura;cur.auto[t]=String(r.leitura);calc(t)}
+    msg.textContent='Lido pela foto: '+r.leitura+(r.confianca==='alta'?'':' (confira'+(r.obs?': '+r.obs:'')+')')+'. Confira antes de salvar.';
+  }else msg.textContent=r?'Não consegui ler: '+(r.obs||'digite o número.'):'Não deu para ler agora. Pode salvar só com a foto que leio depois.';
 });
+
+// leitura do número pela foto (Claude, via função do Supabase)
+async function b64(blob){
+  try{
+    const bmp=await createImageBitmap(blob);const k=Math.min(1,1280/Math.max(bmp.width,bmp.height));
+    const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);
+    cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
+    blob=await new Promise(r=>cv.toBlob(b=>r(b||blob),'image/jpeg',.85));
+  }catch(e){}
+  const u=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));
+  return btoa(s);
+}
+async function ocr(blob,tipo,anterior){
+  try{
+    const{data,error}=await S.sb.functions.invoke('ler-medidor',{body:{image:await b64(blob),tipo,anterior}});
+    if(error||!data||data.error)return null;return data;
+  }catch(e){return null}
+}
+// fotos salvas sem número (sem internet): lê quando a internet volta
+let lendo=false;
+async function lerPendentes(){
+  if(lendo||!navigator.onLine)return;lendo=true;let n=0;
+  try{
+    for(const l of leits.filter(x=>!x.deleted&&(x.ler_gas||x.ler_agua))){
+      const rec={...l};delete rec._local;let mud=false;
+      for(const t of ['gas','agua']){
+        if(!rec['ler_'+t]||!rec['foto_'+t])continue;
+        const u=await S.fileUrl(rec['foto_'+t]);if(!u)continue;
+        const blob=await (await fetch(u)).blob();URL.revokeObjectURL(u);
+        const p=leitOf(rec.apartamento_id,prevRef(rec.referencia));
+        const an=rec[t+'_anterior']??(p&&p[t]!=null?num(p[t]):null);
+        const r=await ocr(blob,t,an);if(!r)continue;
+        if(rec[t]==null&&r.leitura!=null)rec[t]=r.leitura;
+        rec['ler_'+t]=false;rec['conf_'+t]=true;mud=true;
+      }
+      if(mud){await S.save('leituras',rec);n++}
+    }
+  }finally{lendo=false}
+  if(n){leits=await S.all('leituras');renderLei();if($('#lgrid').open)drawGrid();toast(n+' leitura(s) lida(s) pelas fotos. Confira.')}
+}
+window.addEventListener('online',()=>setTimeout(lerPendentes,3000));
 function nextApt(a){const aps=aptsOf(lcur.c.id);const i=aps.findIndex(x=>x.id===a.id);return aps.slice(i+1).find(x=>uStatus(x,lcur.ref)!=='ok')}
 function closeUnit(){for(const t in lu.pend)URL.revokeObjectURL(lu.pend[t].url);$('#lu').close()}
 $('#lucancel').addEventListener('click',()=>{closeUnit();drawGrid();$('#lgrid').showModal()});
@@ -344,8 +396,7 @@ $('#lufrm').addEventListener('submit',async e=>{
     if(v!=null&&isNaN(v)){$('#luerr').textContent='Leitura de '+(t==='gas'?'gás':'água')+' inválida.';return}
     const hasPh=!!(lu.pend[t]||lu.fotos[t]);
     if(v!=null&&!hasPh){$('#luerr').textContent='Tire a foto do medidor de '+(t==='gas'?'gás':'água')+'.';return}
-    if(v==null&&hasPh){$('#luerr').textContent='Informe a leitura de '+(t==='gas'?'gás':'água')+'.';return}
-    rec[t]=v;
+    rec[t]=v;rec['conf_'+t]=false;rec['ler_'+t]=v==null&&hasPh;
     const an=anterior(a,lcur.ref,t);if(rec[t+'_anterior']==null&&an!=null)rec[t+'_anterior']=an;
     if(lu.pend[t])rec['foto_'+t]=await S.putFile('leituras/'+lcur.ref+'/'+a.id,lu.pend[t].blob);
   }
