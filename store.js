@@ -147,5 +147,5 @@
   setInterval(sync, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 
-  window.Store = { sb, all, get, save, remove, putFile, fileUrl, sync, status, on, pending, clearLocal };
+  window.Store = { sb, uuid, all, get, save, remove, putFile, fileUrl, sync, status, on, pending, clearLocal };
 })();

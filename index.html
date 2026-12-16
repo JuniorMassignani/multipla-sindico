@@ -20,7 +20,7 @@
 <button type="button" id="logout" class="ghost">Sair</button>
 </div>
 </div>
-<nav aria-label="Seções" id="nav" hidden><span>Cadastros</span><button type="button" id="teamb" class="ghost" hidden>Equipe</button><span class="off" title="Próximo passo">Manutenções</span><span class="off" title="Próximo passo">Leituras</span><span class="off" title="Próximo passo">Relatório do mês</span></nav>
+<nav aria-label="Seções" id="nav" hidden><button type="button" class="tab on" data-tab="cad">Cadastros</button><button type="button" class="tab" data-tab="man">Manutenções</button><span class="off" title="Próximo passo">Leituras</span><span class="off" title="Próximo passo">Relatório do mês</span><button type="button" id="teamb" class="ghost" hidden>Equipe</button></nav>
 </div></header>
 
 <section id="login" class="login" hidden>
@@ -46,6 +46,7 @@
 </section>
 
 <section id="app" hidden>
+<div id="cadv">
 <div class="bar"><div class="wrap">
 <input id="q" type="search" placeholder="Buscar por nome, CNPJ ou endereço" aria-label="Buscar">
 <button class="pri" id="add" type="button">+ Novo condomínio</button>
@@ -54,6 +55,11 @@
 <div class="wrap" id="list"></div>
 <div class="foot"><span id="count"></span></div>
 </main>
+</div>
+<div id="manv" hidden>
+<main><div class="wrap" id="mlist"></div>
+<div class="foot">Para um condomínio aparecer aqui, marque "Mostrar na aba Manutenções" no Editar dele.</div></main>
+</div>
 </section>
 
 <dialog id="dlg"><form id="frm" novalidate>
@@ -78,6 +84,7 @@
 <label>Contato da zeladoria<input name="zelador_contato" inputmode="tel" placeholder="Telefone ou e-mail" autocomplete="off"></label>
 </div>
 <label>Administradora<input name="administradora" autocomplete="off"></label>
+<label class="chk"><input type="checkbox" name="manutencao"> Mostrar na aba Manutenções</label>
 <label>Observações<textarea name="obs" placeholder="Banco, conta, horários, códigos de acesso..."></textarea></label>
 <div class="err" id="ferr"></div>
 <div class="row"><button type="button" id="del" class="danger" hidden>Excluir condomínio</button><span class="sp"></span><button type="button" id="cancel">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
@@ -94,6 +101,29 @@
 <div id="tl"></div>
 <div class="row"><button value="n">Fechar</button></div>
 </form></dialog>
+
+<dialog id="mdlg"><form id="mfrm" novalidate>
+<h3 id="mt">Registrar manutenção</h3>
+<p class="muted" id="mc"></p>
+<div class="two">
+<label>Data<input name="data" type="date" required></label>
+<label id="mstat">Situação<select name="status"><option value="feita">Feita</option><option value="a_fazer">A fazer</option></select></label>
+</div>
+<label><span id="ltit">Serviço</span><input name="titulo" required autocomplete="off" placeholder="Ex.: Troca de lâmpadas do hall"></label>
+<label><span id="lpre">Prestador</span><input name="prestador" autocomplete="off" placeholder="Ex.: João eletricista"></label>
+<label>Descrição<textarea name="descricao" placeholder="O que foi feito, problema encontrado..."></textarea></label>
+<label id="lmat">Materiais usados<textarea name="materiais" placeholder="Um por linha. Ex.: 4 lâmpadas LED 9W"></textarea></label>
+<div class="two">
+<label id="lqtd">Quantidade<input name="quantidade" autocomplete="off"></label>
+<label>Valor (R$)<input name="valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+</div>
+<div id="mfotos"></div>
+<div class="err" id="merr"></div>
+<div class="row"><button type="button" id="mdel" class="danger" hidden>Excluir</button><span class="sp"></span><button type="button" id="mcancel">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
+</form></dialog>
+
+<dialog id="mview"><form method="dialog" id="mvbody"></form></dialog>
+<input type="file" id="mfile" accept="image/*" multiple hidden>
 
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="vendor/supabase-2.120.1.js"></script>
