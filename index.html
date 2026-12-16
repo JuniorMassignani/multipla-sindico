@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Múltipla Síndico</title>
+<meta name="theme-color" content="#0b63ad">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap">
+<div class="brand">
+<img class="logo" src="icons/logo.svg" alt="">
+<h1>Múltipla<small>SÍNDICO</small></h1>
+<div class="who" id="who" hidden>
+<span id="sync" class="sync" role="status"></span>
+<button type="button" id="logout" class="ghost">Sair</button>
+</div>
+</div>
+<nav aria-label="Seções" id="nav" hidden><span>Cadastros</span><button type="button" id="teamb" class="ghost" hidden>Equipe</button><span class="off" title="Próximo passo">Manutenções</span><span class="off" title="Próximo passo">Leituras</span><span class="off" title="Próximo passo">Relatório do mês</span></nav>
+</div></header>
+
+<section id="login" class="login" hidden>
+<form id="lf" class="card">
+<h2 id="lt">Entrar</h2>
+<p class="muted" id="lm">Use seu e-mail e senha.</p>
+<label>E-mail<input name="email" type="email" autocomplete="username" required></label>
+<label>Senha<input name="pass" type="password" autocomplete="current-password" required minlength="6"></label>
+<label id="l2" hidden>Repita a senha<input name="pass2" type="password" autocomplete="new-password"></label>
+<div class="err" id="lerr"></div>
+<button class="pri" type="submit" id="lgo">Entrar</button>
+<button type="button" id="lsw">Criar conta</button>
+</form>
+</section>
+
+<section id="wait" class="login" hidden>
+<div class="card">
+<h2>Aguardando aprovação</h2>
+<p class="muted">Sua conta foi criada. O administrador da Múltipla precisa aprovar seu acesso. Depois disso, é só abrir o app de novo.</p>
+<button type="button" id="wre" class="pri">Verificar de novo</button>
+<button type="button" id="wout">Sair</button>
+</div>
+</section>
+
+<section id="app" hidden>
+<div class="bar"><div class="wrap">
+<input id="q" type="search" placeholder="Buscar por nome, CNPJ ou endereço" aria-label="Buscar">
+<button class="pri" id="add" type="button">+ Novo condomínio</button>
+</div></div>
+<main>
+<div class="wrap" id="list"></div>
+<div class="foot"><span id="count"></span></div>
+</main>
+</section>
+
+<dialog id="dlg"><form id="frm" novalidate>
+<h3 id="dt">Novo condomínio</h3>
+<label>Nome do condomínio<input name="nome" required autocomplete="off"></label>
+<div class="two">
+<label>CNPJ<input name="cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off"></label>
+<label>CEP<input name="cep" inputmode="numeric" placeholder="00000-000" autocomplete="off"></label>
+</div>
+<label>Endereço<input name="endereco" placeholder="Rua, número, bairro" autocomplete="off"></label>
+<label>Cidade / UF<input name="cidade" placeholder="Cidade - UF" autocomplete="off"></label>
+<div class="two">
+<label>Telefone portaria<input name="tel_portaria" inputmode="tel" autocomplete="off"></label>
+<label>E-mail<input name="email" type="email" autocomplete="off"></label>
+</div>
+<div class="two">
+<label>Nome do síndico<input name="sindico_nome" autocomplete="off"></label>
+<label>Contato do síndico<input name="sindico_contato" inputmode="tel" placeholder="Telefone ou e-mail" autocomplete="off"></label>
+</div>
+<div class="two">
+<label>Nome do zelador(a)<input name="zelador_nome" autocomplete="off"></label>
+<label>Contato da zeladoria<input name="zelador_contato" inputmode="tel" placeholder="Telefone ou e-mail" autocomplete="off"></label>
+</div>
+<label>Administradora<input name="administradora" autocomplete="off"></label>
+<label>Observações<textarea name="obs" placeholder="Banco, conta, horários, códigos de acesso..."></textarea></label>
+<div class="err" id="ferr"></div>
+<div class="row"><button type="button" id="cancel">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
+</form></dialog>
+
+<dialog id="ask"><form method="dialog" class="pad">
+<h3 id="askt">Excluir?</h3><p id="askp"></p>
+<div class="row"><button value="n">Cancelar</button><button value="y" class="pri">Excluir</button></div>
+</form></dialog>
+
+<dialog id="team"><form method="dialog" class="pad">
+<h3>Equipe</h3>
+<p class="muted">Aprove quem pode ver e lançar dados. Até 5 pessoas.</p>
+<div id="tl"></div>
+<div class="row"><button value="n">Fechar</button></div>
+</form></dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="vendor/supabase-2.120.1.js"></script>
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

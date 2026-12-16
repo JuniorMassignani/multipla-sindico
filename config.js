@@ -1,0 +1,7 @@
+// Endereço e chave pública do projeto Supabase (a chave "publishable" é feita para ficar no app)
+window.CONFIG = {
+  url: 'https://hfupqwswrxxxgadyrawg.supabase.co',
+  key: 'sb_publishable_PJ15cknCeVI7f77gTlVADg_RO-5LLzI',
+  bucket: 'fotos',
+  tables: ['condominios', 'apartamentos', 'manutencoes', 'leituras']
+};
