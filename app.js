@@ -56,7 +56,7 @@ function openForm(c){
 function confirmDel(c){
   $('#askt').textContent='Excluir condomínio?';
   $('#askp').textContent=c.nome+' será removido do app em todos os aparelhos.';
-  const d=$('#ask');d.returnValue='';d.showModal();
+  const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});
   d.onclose=async()=>{if(d.returnValue==='y'){await S.remove('condominios',c.id);await load();toast('Excluído')}};
 }
 
@@ -189,7 +189,7 @@ $('#mfrm').addEventListener('submit',async e=>{
 $('#mdel').addEventListener('click',()=>{
   const r=mcur&&mcur.rec;if(!r)return;$('#mdlg').close();
   $('#askt').textContent='Excluir registro?';$('#askp').textContent=r.titulo+' ('+fdate(r.data)+') será removido.';
-  const d=$('#ask');d.returnValue='';d.showModal();
+  const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});
   d.onclose=async()=>{if(d.returnValue==='y'){await S.remove('manutencoes',r.id);await load();toast('Excluído')}};
 });
 
@@ -224,10 +224,11 @@ const prevRef=r=>{let[y,m]=r.split('-').map(Number);m--;if(!m){m=12;y--}return y
 const lref={}; // mês escolhido em cada card
 const nextRef=r=>{let[y,m]=r.split('-').map(Number);m++;if(m>12){m=1;y++}return y+'-'+String(m).padStart(2,'0')};
 // mês padrão: o atual; se ele já estiver todo lido, o próximo
+const fech=(c,r)=>(c.leituras_fechadas||{})[r];
 function defRef(c){
   if(lref[c.id])return lref[c.id];
   const aps=aptsOf(c.id);let r=curRef();
-  while(aps.length&&aps.every(a=>uStatus(a,r)==='ok'))r=nextRef(r);
+  while(fech(c,r)||(aps.length&&aps.every(a=>uStatus(a,r)==='ok')))r=nextRef(r);
   return r;
 }
 async function detId(s){
@@ -267,13 +268,14 @@ function renderLei(){
   if(!list.length){$('#llist').innerHTML='<div class="empty">Nenhum condomínio marcado para Leituras.</div>';return}
   $('#llist').innerHTML=list.map(c=>{
     const ref=defRef(c),aps=aptsOf(c.id);
-    const ok=aps.filter(a=>uStatus(a,ref)==='ok').length,has=aps.some(a=>leitOf(a.id,ref));
+    const ok=aps.filter(a=>uStatus(a,ref)==='ok').length,has=aps.some(a=>leitOf(a.id,ref)),fz=fech(c,ref),dis=fz?'disabled':'';
     return `<article class="c lc" data-id="${esc(c.id)}">
 <h2>${esc(c.nome)}<small>${aps.length?aps.length+' unidades':'Sem unidades: importe o modelo do seu sistema'}</small></h2>
-<div class="ref"><label for="r-${esc(c.id)}">Mês</label><input type="month" id="r-${esc(c.id)}" value="${ref}" data-ref="1"><span class="muted">${ok} de ${aps.length} lidas</span></div>
+<div class="ref"><label for="r-${esc(c.id)}">Mês</label><input type="month" id="r-${esc(c.id)}" value="${ref}" data-ref="1"><span class="muted">${ok} de ${aps.length} lidas</span><button type="button" class="lock ${fz?'on':''}" data-l="lock" ${aps.length?'':'disabled'} title="${fz?'Leitura finalizada. Toque para reabrir':'Finalizar e travar a leitura do mês'}">${fz?'🔒 Finalizada':'🔓 Finalizar'}</button></div>
+${fz?`<p class="fz">Leitura de ${refName(ref)} finalizada em ${dBR(fz.slice(0,10))}. Para mudar algo, toque no cadeado.</p>`:''}
 <div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
-<div class="act"><button type="button" class="pri" data-l="reg" ${aps.length?'':'disabled'}>Registrar leitura</button><button type="button" data-l="edit" ${has?'':'disabled'}>Editar leitura</button></div>
-<div class="act2"><button type="button" data-l="imp">Importar leitura anterior</button><button type="button" class="danger" data-l="del" ${has?'':'disabled'}>Excluir</button></div>
+<div class="act"><button type="button" class="pri" data-l="reg" ${aps.length&&!fz?'':'disabled'}>Registrar leitura</button><button type="button" data-l="edit" ${has&&!fz?'':'disabled'}>Editar leitura</button></div>
+<div class="act2"><button type="button" data-l="imp" ${dis}>Importar leitura anterior</button><button type="button" class="danger" data-l="del" ${has&&!fz?'':'disabled'}>Excluir</button></div>
 <div class="act2"><button type="button" data-l="xg" ${aps.length?'':'disabled'}>Exportar gás</button><button type="button" data-l="xa" ${aps.length?'':'disabled'}>Exportar água</button></div>
 </article>`}).join('');
 }
@@ -411,12 +413,31 @@ $('#lufrm').addEventListener('submit',async e=>{
   if(nx)openUnit(nx);else{drawGrid();$('#lgrid').showModal();toast(navigator.onLine?'Leitura salva':'Salva no aparelho. Envio quando tiver internet')}
 });
 
+// finalizar / reabrir a leitura do mês
+function lockMonth(c){
+  const ref=defRef(c),fz=fech(c,ref),aps=aptsOf(c.id),falt=aps.filter(a=>uStatus(a,ref)!=='ok').length;
+  if(fz){
+    $('#askt').textContent='⚠️ Leitura já finalizada';
+    $('#askp').textContent='A leitura de '+refName(ref)+' de '+c.nome+' foi finalizada em '+dBR(fz.slice(0,10))+'. Reabrir permite alterar e excluir leituras desse mês. Deseja reabrir?';
+  }else{
+    $('#askt').textContent='Finalizar leitura de '+refName(ref)+'?';
+    $('#askp').textContent=(falt?'Atenção: ainda faltam '+falt+' unidade(s). ':'Todas as unidades foram lidas. ')+'Depois de finalizada, a leitura fica travada para não ser alterada por engano.';
+  }
+  $('#askok').textContent=fz?'Reabrir':'Finalizar';
+  const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});
+  d.onclose=async()=>{if(d.returnValue!=='y')return;
+    const lf={...(c.leituras_fechadas||{})};if(fz)delete lf[ref];else lf[ref]=new Date().toISOString();
+    const nc={...c,leituras_fechadas:lf};delete nc._local;
+    if(!fz)lref[c.id]=ref; // continua mostrando o mês recém-finalizado
+    await S.save('condominios',nc);await load();toast(fz?'Leitura reaberta':'Leitura finalizada e travada')};
+}
+
 // excluir leitura do mês
 function delMonth(c){
   const ref=defRef(c),rows=leits.filter(l=>l.condominio_id===c.id&&l.referencia===ref);
   $('#askt').textContent='Excluir leitura de '+refName(ref)+'?';
   $('#askp').textContent='As '+rows.length+' leituras de '+c.nome+' em '+refName(ref)+' serão apagadas para começar de novo. A leitura de '+refName(prevRef(ref))+' continua como está.';
-  const d=$('#ask');d.returnValue='';d.showModal();
+  const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});
   d.onclose=async()=>{if(d.returnValue==='y'){for(const r of rows)await S.save('leituras',{...r,deleted:true,gas:null,agua:null,foto_gas:null,foto_agua:null});await load();toast('Leitura excluída')}};
 }
 
@@ -474,8 +495,8 @@ function exportar(c,t){
   const base='Consumos por Unidade '+(t==='gas'?'Gas':'Agua')+' - '+c.nome.replace(/[\\/:*?"<>|]/g,'')+' - '+ref;
   const go=()=>{t==='gas'?deliver(new Blob([XL.toCSV(rows)],{type:'text/csv'}),base+'.csv'):deliver(XL.toXLSX(rows,[0,4,5]),base+'.xlsx')};
   if(!falt)return go();
-  $('#askt').textContent='Exportar mesmo assim?';$('#askp').textContent=falt+' unidade(s) ainda sem leitura de '+(t==='gas'?'gás':'água')+'. Elas sairão com a leitura atual em branco.';
-  const d=$('#ask');d.returnValue='';d.showModal();d.onclose=()=>{if(d.returnValue==='y')go()};
+  $('#askt').textContent='Exportar mesmo assim?';$('#askok').textContent='Exportar';$('#askp').textContent=falt+' unidade(s) ainda sem leitura de '+(t==='gas'?'gás':'água')+'. Elas sairão com a leitura atual em branco.';
+  const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});d.onclose=()=>{if(d.returnValue==='y')go()};
 }
 
 $('#llist').addEventListener('change',e=>{if(e.target.dataset.ref){const c=e.target.closest('.c');if(e.target.value)lref[c.dataset.id]=e.target.value;renderLei()}});
@@ -486,6 +507,7 @@ $('#llist').addEventListener('click',e=>{
   if(k==='reg')openGrid(c);
   else if(k==='edit')openGrid(c);
   else if(k==='del')delMonth(c);
+  else if(k==='lock')lockMonth(c);
   else if(k==='imp'){impC=c;$('#limp').click()}
   else if(k==='xg')exportar(c,'gas');
   else if(k==='xa')exportar(c,'agua');
