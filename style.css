@@ -134,3 +134,4 @@ label.chk input{width:22px;height:22px;flex:none}
 .k.no{color:#6b7480;background:#fff}
 .leg{display:flex;gap:6px;flex-wrap:wrap;margin:0}
 .ugrid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+h3[tabindex]:focus{outline:none}

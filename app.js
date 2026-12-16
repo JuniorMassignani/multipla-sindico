@@ -51,7 +51,7 @@ function openForm(c){
   $('#dt').textContent=c?'Editar condomínio':'Novo condomínio';
   if(c)for(const el of f.elements)if(el.name){if(el.type==='checkbox')el.checked=!!c[el.name];else el.value=c[el.name]||''}
   $('#del').hidden=!c;
-  $('#dlg').showModal();f.nome.focus();
+  $('#dlg').showModal();
 }
 function confirmDel(c){
   $('#askt').textContent='Excluir condomínio?';

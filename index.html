@@ -74,7 +74,7 @@
 </section>
 
 <dialog id="dlg"><form id="frm" novalidate>
-<h3 id="dt">Novo condomínio</h3>
+<h3 id="dt" tabindex="-1" autofocus>Novo condomínio</h3>
 <label>Nome do condomínio<input name="nome" required autocomplete="off"></label>
 <div class="two">
 <label>CNPJ<input name="cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off"></label>
@@ -115,7 +115,7 @@
 </form></dialog>
 
 <dialog id="mdlg"><form id="mfrm" novalidate>
-<h3 id="mt">Registrar manutenção</h3>
+<h3 id="mt" tabindex="-1" autofocus>Registrar manutenção</h3>
 <p class="muted" id="mc"></p>
 <div class="two">
 <label>Data<input name="data" type="date" required></label>
@@ -143,7 +143,7 @@
 </form></dialog>
 
 <dialog id="lu"><form id="lufrm" novalidate>
-<h3 id="lut">Unidade</h3><p class="muted" id="lus"></p>
+<h3 id="lut" tabindex="-1" autofocus>Unidade</h3><p class="muted" id="lus"></p>
 <div id="lum"></div>
 <div class="err" id="luerr"></div>
 <div class="row"><button type="button" id="lucancel">← Voltar</button><button type="submit" value="s">Salvar</button><button class="pri" type="submit" value="n" id="lunext">Salvar e próxima</button></div>
