@@ -271,7 +271,7 @@ function renderLei(){
     const ok=aps.filter(a=>uStatus(a,ref)==='ok').length,has=aps.some(a=>leitOf(a.id,ref)),fz=fech(c,ref),dis=fz?'disabled':'';
     return `<article class="c lc" data-id="${esc(c.id)}">
 <h2>${esc(c.nome)}<small>${aps.length?aps.length+' unidades':'Sem unidades: importe o modelo do seu sistema'}</small></h2>
-<div class="ref"><label for="r-${esc(c.id)}">Mês</label><input type="month" id="r-${esc(c.id)}" value="${ref}" data-ref="1"><span class="muted">${ok} de ${aps.length} lidas</span><button type="button" class="lock ${fz?'on':''}" data-l="lock" ${aps.length?'':'disabled'} title="${fz?'Leitura finalizada. Toque para reabrir':'Finalizar e travar a leitura do mês'}">${fz?'🔒 Finalizada':'🔓 Finalizar'}</button></div>
+<div class="ref"><span class="mp"><button type="button" data-mv="-1" aria-label="Mês anterior">‹</button><b>${refName(ref)}</b><button type="button" data-mv="1" aria-label="Próximo mês">›</button></span><span class="muted">${ok} de ${aps.length} lidas</span><button type="button" class="lock ${fz?'on':''}" data-l="lock" ${aps.length?'':'disabled'} title="${fz?'Leitura finalizada. Toque para reabrir':'Finalizar e travar a leitura do mês'}">${fz?'🔒 Finalizada':'🔓 Finalizar'}</button></div>
 ${fz?`<p class="fz">Leitura de ${refName(ref)} finalizada em ${dBR(fz.slice(0,10))}. Para mudar algo, toque no cadeado.</p>`:''}
 <div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
 <div class="act"><button type="button" class="pri" data-l="reg" ${aps.length&&!fz?'':'disabled'}>Registrar leitura</button><button type="button" data-l="edit" ${has&&!fz?'':'disabled'}>Editar leitura</button></div>
@@ -499,7 +499,7 @@ function exportar(c,t){
   const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});d.onclose=()=>{if(d.returnValue==='y')go()};
 }
 
-$('#llist').addEventListener('change',e=>{if(e.target.dataset.ref){const c=e.target.closest('.c');if(e.target.value)lref[c.dataset.id]=e.target.value;renderLei()}});
+$('#llist').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;const id=b.closest('.c').dataset.id,c=condos.find(x=>x.id===id);const r=defRef(c);lref[id]=+b.dataset.mv>0?nextRef(r):prevRef(r);renderLei()});
 $('#llist').addEventListener('click',e=>{
   const b=e.target.closest('button[data-l]');if(!b)return;
   const c=condos.find(x=>x.id===b.closest('.c').dataset.id);if(!c)return;
@@ -517,7 +517,7 @@ $('#llist').addEventListener('click',e=>{
 let rtipo=localStorage.getItem('ms.rt')||'man',rref=null;
 function renderRel(){
   if(!rref)rref=curRef();
-  $('#rref').value=rref;
+  $('#rref b').textContent=refName(rref);
   for(const b of document.querySelectorAll('[data-rt]')){b.classList.toggle('on',b.dataset.rt===rtipo);b.setAttribute('aria-selected',b.dataset.rt===rtipo)}
   $('#rtit').textContent=(rtipo==='man'?'Manutenções':'Leituras de gás e água')+' · '+refName(rref);
   let html='';
@@ -539,7 +539,7 @@ function renderRel(){
   $('#rlist').innerHTML=html;
 }
 for(const b of document.querySelectorAll('[data-rt]'))b.addEventListener('click',()=>{rtipo=b.dataset.rt;localStorage.setItem('ms.rt',rtipo);renderRel()});
-$('#rref').addEventListener('change',e=>{if(e.target.value){rref=e.target.value;renderRel()}});
+$('#rref').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;rref=+b.dataset.mv>0?nextRef(rref):prevRef(rref);renderRel()});
 
 $('#rlist').addEventListener('click',async e=>{
   const b=e.target.closest('[data-rl]');if(!b||b.disabled)return;
