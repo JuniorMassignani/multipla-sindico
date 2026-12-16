@@ -275,7 +275,7 @@ function renderLei(){
 ${fz?`<p class="fz">Leitura de ${refName(ref)} finalizada em ${dBR(fz.slice(0,10))}. Para mudar algo, toque no cadeado.</p>`:''}
 <div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
 <div class="act"><button type="button" class="pri" data-l="reg" ${aps.length&&!fz?'':'disabled'}>Registrar leitura</button><button type="button" data-l="edit" ${has&&!fz?'':'disabled'}>Editar leitura</button></div>
-<div class="act2"><button type="button" data-l="imp" ${dis}>Importar leitura anterior</button><button type="button" class="danger" data-l="del" ${has&&!fz?'':'disabled'}>Excluir</button></div>
+<div class="act2"><button type="button" data-l="imp" ${dis} title="Traz do arquivo do sistema os Identificadores do mês (obrigatórios no arquivo exportado)">Importar identificadores</button><button type="button" class="danger" data-l="del" ${has&&!fz?'':'disabled'}>Excluir</button></div>
 <div class="act2"><button type="button" data-l="xg" ${aps.length?'':'disabled'}>Exportar gás</button><button type="button" data-l="xa" ${aps.length?'':'disabled'}>Exportar água</button></div>
 </article>`}).join('');
 }
@@ -468,16 +468,18 @@ $('#limp').addEventListener('change',async e=>{
         // usa a "Leitura Atual" do arquivo; se estiver vazia, a "Leitura Anterior"
         const vv=k=>{if(I[k]<0)return null;const x=String(r[I[k]]??'').trim().replace(',','.');return x===''||isNaN(Number(x))?null:Number(x)};
         const an=vv('an'),at=vv('at'),val=at??an;
-        if(val!=null){
-          const pr=prevRef(ref),lid=await detId(id+'|'+pr);
-          const l=leits.find(x=>x.id===lid)||{id:lid,condominio_id:c.id,apartamento_id:id,referencia:pr,data:today()};
+        // só preenche o mês anterior se o app ainda não tiver essa leitura (ex.: condomínio novo);
+        // nos outros meses a anterior vem sempre da leitura registrada no app.
+        const pr=prevRef(ref),lid=await detId(id+'|'+pr),l0=leits.find(x=>x.id===lid&&!x.deleted);
+        if(val!=null&&!(l0&&l0[t]!=null)){
+          const l=l0||{id:lid,condominio_id:c.id,apartamento_id:id,referencia:pr,data:today()};
           const nl={...l,[t]:val,[t+'_anterior']:at!=null?an:(l[t+'_anterior']??null),obs:'importado',deleted:false};delete nl._local;
           await S.save('leituras',nl);leits=leits.filter(x=>x.id!==lid).concat(nl);
         }
         n++;
       }
     }
-    await load();toast(u.size+' unidades: leitura de '+refName(prevRef(ref))+' importada como anterior');
+    await load();toast('Identificadores atualizados em '+u.size+' unidades');
   }catch(err){console.warn(err);toast(err.message||'Não foi possível ler o arquivo')}
 });
 
