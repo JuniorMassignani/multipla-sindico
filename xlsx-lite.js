@@ -100,7 +100,10 @@
 
   async function readFile(file) {
     if (/\.xlsx$/i.test(file.name)) return parseXLSX(await file.arrayBuffer());
-    return parseCSV(await file.text());
+    const buf = await file.arrayBuffer();
+    let txt = new TextDecoder('utf-8').decode(buf);
+    if (txt.includes('\uFFFD')) txt = new TextDecoder('windows-1252').decode(buf); // .txt/.csv salvo pelo Excel (ANSI)
+    return parseCSV(txt);
   }
 
   window.XL = { parseCSV, toCSV, parseXLSX, toXLSX, readFile };

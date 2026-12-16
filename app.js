@@ -536,21 +536,28 @@ async function deliver(blob,name){
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
+// texto em Windows-1252 (ANSI), como o Excel em português salva o "CSV separado por ;"
+function ansi(txt){const b=new Uint8Array(txt.length);for(let i=0;i<txt.length;i++){const c=txt.charCodeAt(i);b[i]=c<256?c:63}return b}
 function exportar(c,t){
-  // idêntico ao arquivo que o AlmahCondos gera: campos entre aspas, separados por vírgula,
-  // quebra de linha CRLF, sem BOM e sem quebra no final, todas as unidades.
+  // layout de importação do AlmahCondos (.txt separado por ";"):
+  // Identificador;Unidade;Bloco;Tipo;Leitura Anterior;Leitura Atual — sem aspas, decimal com vírgula.
+  // Identificador e Leitura Atual são obrigatórios: unidade sem eles fica fora do arquivo.
   const ref=defRef(c),aps=aptsOf(c.id).filter(a=>meters(a).includes(t));
-  const rows=[['Identificador','Unidade','Bloco','Tipo','Leitura Anterior','Leitura Atual']];const semLeit=[],semId=[];
-  for(const a of aps){const l=leitOf(a.id,ref);const at=l&&l[t]!=null?num(l[t]):null;
-    if(at==null)semLeit.push(a.unidade);if(!a['id_'+t])semId.push(a.unidade);
-    rows.push([a['id_'+t]||'',a.unidade,a.bloco||'',t==='gas'?'GÁS':'ÁGUA',anterior(a,ref,t)??'',at??''])}
+  const dec=v=>v==null||v===''?'':String(v).replace('.',',');
+  const cel=v=>String(v??'').replace(/[;\r\n"]/g,' ').trim();
+  const linhas=['Identificador;Unidade;Bloco;Tipo;Leitura Anterior;Leitura Atual'];const semLeit=[],semId=[];
+  for(const a of aps){const l=leitOf(a.id,ref);const at=l&&l[t]!=null?num(l[t]):null;const id=String(a['id_'+t]||'').replace(/\D/g,'');
+    if(at==null){semLeit.push(a.unidade);continue}
+    if(!id){semId.push(a.unidade);continue}
+    linhas.push([id,cel(a.unidade),cel(a.bloco),t==='gas'?'GÁS':'ÁGUA',dec(anterior(a,ref,t)),dec(at)].join(';'))}
   const mes=MESES[+ref.slice(5,7)-1].toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   const base='Consumos por Unidade '+(t==='gas'?'GAS':'AGUA')+' '+mes+' '+ref.slice(0,4)+' - '+c.nome.replace(/[\\/:*?"<>|]/g,'');
-  const go=()=>deliver(new Blob([XL.toCSV(rows)],{type:'text/csv'}),base+'.csv');
+  const go=()=>deliver(new Blob([ansi(linhas.join('\r\n')+'\r\n')],{type:'text/plain'}),base+'.txt');
   if(!semLeit.length&&!semId.length)return go();
+  if(linhas.length===1){toast('Nenhuma unidade com leitura de '+(t==='gas'?'gás':'água')+' e identificador neste mês.');return}
   $('#askt').textContent='Exportar mesmo assim?';$('#askok').textContent='Exportar';
-  $('#askp').textContent=[semLeit.length?semLeit.length+' unidade(s) sem leitura de '+(t==='gas'?'gás':'água')+' sairão com a Leitura Atual em branco ('+semLeit.slice(0,8).join(', ')+(semLeit.length>8?'...':'')+').':'',
-    semId.length?semId.length+' unidade(s) sem Identificador ('+semId.slice(0,8).join(', ')+'). Importe os arquivos do mês para trazer os identificadores.':''].filter(Boolean).join(' ');
+  $('#askp').textContent=[semLeit.length?semLeit.length+' unidade(s) sem leitura de '+(t==='gas'?'gás':'água')+' ficarão fora do arquivo ('+semLeit.slice(0,8).join(', ')+(semLeit.length>8?'...':'')+').':'',
+    semId.length?semId.length+' unidade(s) sem Identificador ficarão fora ('+semId.slice(0,8).join(', ')+'). Importe os arquivos do mês para trazer os identificadores.':''].filter(Boolean).join(' ');
   const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});d.onclose=()=>{if(d.returnValue==='y')go()};
 }
 
