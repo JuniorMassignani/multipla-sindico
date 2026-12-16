@@ -143,3 +143,9 @@ h3[tabindex]:focus{outline:none}
 .mp button{border:0;border-radius:0;min-height:42px;min-width:44px;padding:0 10px;font-size:22px;line-height:1;background:var(--pale);color:var(--emd)}
 .mp b{padding:0 12px;min-width:140px;text-align:center;font-size:15px}
 #mlist,#llist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:16px;align-items:start}
+.lmxh{font-size:13px;flex:1 1 260px}
+.mxl{display:grid;gap:8px;max-height:60vh;overflow:auto}
+.mxr{display:grid;gap:4px;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px}
+.mxr b{font-size:14px;word-break:break-all}.mxr small{color:var(--muted)}
+.mxr.warn{border-color:#c25400;background:#fff4ec}.mxr.err{border-color:#c0002e;background:#fdeef1}
+.mxr .dif{color:#c25400;font-weight:600}

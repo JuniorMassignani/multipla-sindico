@@ -442,46 +442,93 @@ function delMonth(c){
 }
 
 // importar modelo do sistema (CSV ou XLSX: Identificador, Unidade, Bloco, Tipo, Leitura Anterior, Leitura Atual)
+const semAc=x=>String(x??'').normalize('NFD').replace(/[̀-ͯ]/g,'');
+const nUn=x=>String(x??'').trim().toLowerCase().replace(/^0+(?=.)/,'');
+const nKey=(bl,un)=>nUn(bl)+'|'+nUn(un);
+async function lerModelo(file){
+  const rows=await XL.readFile(file);
+  const hd=(rows[0]||[]).map(x=>semAc(x).trim().toLowerCase());
+  const ix=k=>hd.findIndex(x=>x.startsWith(k));
+  const I={id:ix('identificador'),un:ix('unidade'),bl:ix('bloco'),tp:ix('tipo'),an:ix('leitura anterior'),at:ix('leitura atual')};
+  if(I.un<0||I.tp<0)throw new Error(file.name+': colunas Unidade e Tipo não encontradas.');
+  const vv=(r,k)=>{if(I[k]<0)return null;const x=String(r[I[k]]??'').trim().replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');return x===''||isNaN(Number(x))?null:Number(x)};
+  const itens=[];
+  for(const [i,r] of rows.slice(1).entries()){
+    const un=String(r[I.un]||'').trim();if(!un)continue;
+    const tp=semAc(r[I.tp]).toUpperCase();const t=tp.includes('AGUA')?'agua':tp.includes('GAS')?'gas':null;if(!t)continue;
+    itens.push({i,un,bl:I.bl>=0?String(r[I.bl]||'').trim():'',t,id:I.id>=0?String(r[I.id]||'').trim():'',an:vv(r,'an'),at:vv(r,'at')});
+  }
+  const tipos=[...new Set(itens.map(x=>x.t))];
+  return {name:file.name,itens,tipo:tipos.length===1?tipos[0]:'misto'};
+}
+// atualiza unidades e identificadores; só grava leitura do mês anterior se o app ainda não tiver
+async function importItens(c,ref,itens){
+  const u=new Set();
+  for(const it of itens){
+    const id=await detId(c.id+'|'+it.bl+'|'+it.un);
+    // unidade já cadastrada com outro formato (ex.: 401 x 00401) é reaproveitada
+    let a=aptos.find(x=>x.id===id)||aptos.find(x=>x.condominio_id===c.id&&!x.deleted&&nKey(x.bloco,x.unidade)===nKey(it.bl,it.un));
+    const aid=a?a.id:id;
+    const upd={...(a||{id:aid,condominio_id:c.id,unidade:it.un,bloco:it.bl||null}),ordem:a&&a.ordem!=null?Math.min(a.ordem,it.i):it.i,deleted:false};
+    if(it.id)upd['id_'+it.t]=it.id;
+    delete upd._local;
+    a=await S.save('apartamentos',upd);aptos=aptos.filter(x=>x.id!==aid).concat(a);u.add(aid);
+    const val=it.at??it.an;
+    const pr=prevRef(ref),lid=await detId(aid+'|'+pr),l0=leits.find(x=>x.id===lid&&!x.deleted);
+    if(val!=null&&!(l0&&l0[it.t]!=null)){
+      const l=l0||{id:lid,condominio_id:c.id,apartamento_id:aid,referencia:pr,data:today()};
+      const nl={...l,[it.t]:val,[it.t+'_anterior']:it.at!=null?it.an:(l[it.t+'_anterior']??null),obs:'importado',deleted:false};delete nl._local;
+      await S.save('leituras',nl);leits=leits.filter(x=>x.id!==lid).concat(nl);
+    }
+  }
+  return u.size;
+}
 let impC=null;
 $('#limp').addEventListener('change',async e=>{
   const files=[...e.target.files];e.target.value='';if(!files.length||!impC)return;
-  const c=impC,ref=defRef(c);let n=0,u=new Set();
+  const c=impC,ref=defRef(c);let n=0;
   try{
-    for(const file of files){
-      const rows=await XL.readFile(file);
-      const hd=rows[0].map(x=>String(x).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''));
-      const ix=k=>hd.findIndex(x=>x.startsWith(k));
-      const I={id:ix('identificador'),un:ix('unidade'),bl:ix('bloco'),tp:ix('tipo'),an:ix('leitura anterior'),at:ix('leitura atual')};
-      if(I.un<0||I.tp<0)throw new Error(file.name+': colunas Unidade e Tipo não encontradas.');
-      for(const [i,r] of rows.slice(1).entries()){
-        const un=String(r[I.un]||'').trim();if(!un)continue;
-        const bl=I.bl>=0?String(r[I.bl]||'').trim():'';
-        const tp=String(r[I.tp]||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-        const t=tp.includes('AGUA')?'agua':tp.includes('GAS')?'gas':null;if(!t)continue;
-        const id=await detId(c.id+'|'+bl+'|'+un);
-        let a=aptos.find(x=>x.id===id);
-        const upd={...(a||{id,condominio_id:c.id,unidade:un,bloco:bl||null}),ordem:a&&a.ordem!=null?Math.min(a.ordem,i):i,deleted:false};
-        if(I.id>=0)upd['id_'+t]=String(r[I.id]||'').trim()||null;
-        delete upd._local;
-        a=await S.save('apartamentos',upd);aptos=aptos.filter(x=>x.id!==id).concat(a);u.add(id);
-        // grava como leitura (já feita) do mês anterior ao selecionado:
-        // usa a "Leitura Atual" do arquivo; se estiver vazia, a "Leitura Anterior"
-        const vv=k=>{if(I[k]<0)return null;const x=String(r[I[k]]??'').trim().replace(',','.');return x===''||isNaN(Number(x))?null:Number(x)};
-        const an=vv('an'),at=vv('at'),val=at??an;
-        // só preenche o mês anterior se o app ainda não tiver essa leitura (ex.: condomínio novo);
-        // nos outros meses a anterior vem sempre da leitura registrada no app.
-        const pr=prevRef(ref),lid=await detId(id+'|'+pr),l0=leits.find(x=>x.id===lid&&!x.deleted);
-        if(val!=null&&!(l0&&l0[t]!=null)){
-          const l=l0||{id:lid,condominio_id:c.id,apartamento_id:id,referencia:pr,data:today()};
-          const nl={...l,[t]:val,[t+'_anterior']:at!=null?an:(l[t+'_anterior']??null),obs:'importado',deleted:false};delete nl._local;
-          await S.save('leituras',nl);leits=leits.filter(x=>x.id!==lid).concat(nl);
-        }
-        n++;
-      }
-    }
-    await load();toast(u.size+' unidades importadas (leituras já registradas no app não são alteradas)');
+    for(const file of files)n=Math.max(n,await importItens(c,ref,(await lerModelo(file)).itens));
+    await load();toast(n+' unidades importadas (leituras já registradas no app não são alteradas)');
   }catch(err){console.warn(err);toast(err.message||'Não foi possível ler o arquivo')}
 });
+
+// importação em massa: vários arquivos, o app descobre o condomínio de cada um
+function acharCondo(m){
+  let best=null;
+  for(const c of condos.filter(x=>x.leitura)){
+    const ref=defRef(c),aps=aptsOf(c.id);if(!aps.length)continue;
+    const mp=new Map(aps.map(a=>[nKey(a.bloco,a.unidade),a]));
+    let un=0,an=0,dif=0;
+    for(const it of m.itens){const a=mp.get(nKey(it.bl,it.un));if(!a)continue;un++;
+      const v=anterior(a,ref,it.t);if(v!=null&&it.an!=null){if(Math.abs(v-it.an)<1e-6)an++;else dif++}}
+    const sc=an*1000+un;
+    if(un>=Math.ceil(m.itens.length*.8)&&un>=aps.length*.5&&(!best||sc>best.sc))best={c,sc,un,an,dif};
+  }
+  return best;
+}
+let mx=[];
+$('#lmxf').addEventListener('change',async e=>{
+  const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  mx=[];
+  for(const f of files){try{const m=await lerModelo(f);const b=acharCondo(m);mx.push({...m,cid:b?b.c.id:'',an:b?b.an:0,dif:b?b.dif:0})}catch(err){mx.push({name:f.name,erro:err.message,itens:[]})}}
+  drawMx();$('#lmx').showModal();
+});
+function drawMx(){
+  const opts=condos.filter(x=>x.leitura).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  $('#lmxl').innerHTML=mx.map((m,k)=>m.erro?`<div class="mxr err"><b>${esc(m.name)}</b><small>${esc(m.erro)}</small></div>`:
+`<div class="mxr ${m.cid?'':'warn'}"><b>${esc(m.name)}</b><small>${m.tipo==='gas'?'Gás':m.tipo==='agua'?'Água':'Gás e água'} · ${m.itens.length} unidades${m.cid?(m.an?' · leitura anterior confere em '+m.an+' de '+m.itens.length:' · reconhecido pelas unidades'):' · condomínio não reconhecido'}</small>${m.cid&&m.dif?`<small class="dif">Atenção: em ${m.dif} unidade(s) a leitura anterior do arquivo é diferente da registrada no app. O app mantém a dele.</small>`:''}
+<select data-k="${k}" aria-label="Condomínio do arquivo"><option value="">${m.cid?'Não importar':'Escolha o condomínio...'}</option>${opts.map(c=>`<option value="${esc(c.id)}" ${c.id===m.cid?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></div>`).join('');
+  const ok=mx.filter(m=>m.cid).length;$('#lmxgo').disabled=!ok;$('#lmxgo').textContent='Importar '+ok+' arquivo(s)';
+}
+$('#lmxl').addEventListener('change',e=>{const k=e.target.dataset.k;if(k!=null){mx[k].cid=e.target.value;drawMx()}});
+$('#lmxgo').addEventListener('click',async()=>{
+  const b=$('#lmxgo');b.disabled=true;let n=0;
+  try{for(const m of mx.filter(x=>x.cid)){const c=condos.find(x=>x.id===m.cid);if(!c)continue;b.textContent='Importando '+(++n)+'...';await importItens(c,defRef(c),m.itens)}
+    $('#lmx').close();await load();toast(n+' arquivo(s) importado(s). Identificadores atualizados.')}
+  catch(err){console.warn(err);toast(err.message||'Erro ao importar');b.disabled=false}
+});
+$('#lmxbtn').addEventListener('click',()=>$('#lmxf').click());
 
 // exportar no formato do sistema
 async function deliver(blob,name){

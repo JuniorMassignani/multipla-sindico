@@ -61,6 +61,7 @@
 <div class="foot">Para um condomínio aparecer aqui, marque "Mostrar na aba Manutenções" no Editar dele.</div></main>
 </div>
 <div id="leiv" hidden>
+<div class="bar"><div class="wrap"><button type="button" class="pri" id="lmxbtn">Importar arquivos do mês (todos os condomínios)</button><span class="muted lmxh">Antes de começar a leitura do mês, selecione de uma vez os arquivos do sistema de todos os condomínios. O app atualiza os identificadores de cada um.</span></div></div>
 <main><div class="wrap" id="llist"></div>
 <div class="foot">Para um condomínio aparecer aqui, marque "Mostrar na aba Leituras" no Editar dele.</div></main>
 </div>
@@ -150,6 +151,14 @@
 </form></dialog>
 <input type="file" id="lfile" accept="image/*" capture="environment" hidden>
 <input type="file" id="limp" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+
+<input type="file" id="lmxf" accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+<dialog id="lmx"><form method="dialog" class="pad">
+<h3 tabindex="-1" autofocus>Importar arquivos do mês</h3>
+<p class="muted">Confira o condomínio de cada arquivo. As leituras já registradas no app não são alteradas: só os identificadores e as unidades.</p>
+<div id="lmxl" class="mxl"></div>
+<div class="row"><button value="x">Cancelar</button><button type="button" class="pri" id="lmxgo">Importar</button></div>
+</form></dialog>
 
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="vendor/supabase-2.120.1.js"></script>
