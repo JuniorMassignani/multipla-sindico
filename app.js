@@ -15,6 +15,7 @@ function cnpjOk(v){
 }
 function ficha(c){
   const l=['*'+c.nome+'*'];
+  if(!c.cnpj)l.push('CNPJ: SEM CNPJ');
   for(const[k,t]of FIELDS)if(c[k]&&k!=='obs'&&CARD.includes(k))l.push(t+': '+c[k]);
   return l.join('\n');
 }
@@ -28,7 +29,7 @@ function render(){
   $('#count').textContent=condos.length+(condos.length===1?' condomínio':' condomínios');
   if(!list.length){$('#list').innerHTML='<div class="empty">'+(q?'Nada encontrado para essa busca.':'Nenhum condomínio ainda. Toque em <b>+ Novo condomínio</b>.')+'</div>';return}
   $('#list').innerHTML=list.map(c=>`<article class="c" data-id="${esc(c.id)}">
-<h2>${esc(c.nome)}</h2>
+<h2>${esc(c.nome)}${c.cnpj?'':'<span class="tag">SEM CNPJ</span>'}</h2>
 ${FIELDS.filter(([k])=>c[k]&&CARD.includes(k)).map(([k,t])=>`<div class="f"><div><b>${t}</b>${esc(c[k]).replace(/\n/g,'<br>')}</div><button class="cp" type="button" data-cp="${k}" aria-label="Copiar ${t}">Copiar</button></div>`).join('')}
 <div class="act">
 <button type="button" data-a="all">Copiar ficha</button>
