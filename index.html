@@ -135,8 +135,9 @@
 <input type="file" id="mfile" accept="image/*" capture="environment" hidden>
 
 <dialog id="lgrid"><form method="dialog" class="pad">
-<h3 id="lgt">Leitura</h3><p class="muted" id="lgs"></p>
+<h3 id="lgt" tabindex="-1" autofocus>Leitura</h3><p class="muted" id="lgs"></p>
 <input type="search" id="lgq" placeholder="Buscar unidade" aria-label="Buscar unidade">
+<p class="leg"><span class="k ok">✓ lida</span><span class="k cf">! conferir</span><span class="k no">— falta</span></p>
 <div id="lgl" class="ugrid"></div>
 <div class="row"><button value="x">Fechar</button></div>
 </form></dialog>
@@ -145,7 +146,7 @@
 <h3 id="lut">Unidade</h3><p class="muted" id="lus"></p>
 <div id="lum"></div>
 <div class="err" id="luerr"></div>
-<div class="row"><button type="button" id="lucancel">Cancelar</button><button type="submit" value="s">Salvar</button><button class="pri" type="submit" value="n" id="lunext">Salvar e próxima</button></div>
+<div class="row"><button type="button" id="lucancel">← Voltar</button><button type="submit" value="s">Salvar</button><button class="pri" type="submit" value="n" id="lunext">Salvar e próxima</button></div>
 </form></dialog>
 <input type="file" id="lfile" accept="image/*" capture="environment" hidden>
 <input type="file" id="limp" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>

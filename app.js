@@ -288,7 +288,10 @@ function openGrid(c){
 function drawGrid(){
   const q=$('#lgq').value.trim().toLowerCase();
   const aps=aptsOf(lcur.c.id).filter(a=>!q||aptName(a).toLowerCase().includes(q));
-  $('#lgl').innerHTML=aps.map(a=>{const s=uStatus(a,lcur.ref);return `<button type="button" class="ub ${s}" data-a="${esc(a.id)}">${esc(aptName(a))}<small>${s==='ok'?'Lida':s==='pa'?'Incompleta':s==='cf'?'Conferir':'Pendente'}</small></button>`}).join('')||'<p class="muted">Nenhuma unidade.</p>';
+  $('#lgl').innerHTML=aps.map(a=>{const s=uStatus(a,lcur.ref),l=leitOf(a.id,lcur.ref)||{};
+    const m=t=>{const st=l['conf_'+t]||l['ler_'+t]?'cf':l[t]!=null&&(l['foto_'+t]||l.obs==='importado')?'ok':'no';
+      return `<span class="k ${st}">${t==='gas'?'Gás':'Água'} ${st==='ok'?'✓':st==='cf'?'!':'—'}</span>`};
+    return `<button type="button" class="ub ${s}" data-a="${esc(a.id)}">${esc(aptName(a))}<span class="ms">${meters(a).slice().reverse().map(m).join('')}</span></button>`}).join('')||'<p class="muted">Nenhuma unidade.</p>';
 }
 $('#lgq').addEventListener('input',drawGrid);
 $('#lgl').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=aptos.find(x=>x.id===b.dataset.a);if(a)openUnit(a)});
@@ -480,7 +483,7 @@ $('#llist').addEventListener('click',e=>{
   const b=e.target.closest('button[data-l]');if(!b)return;
   const c=condos.find(x=>x.id===b.closest('.c').dataset.id);if(!c)return;
   const k=b.dataset.l;
-  if(k==='reg'){lcur={c,ref:defRef(c)};const aps=aptsOf(c.id);const nx=aps.find(a=>uStatus(a,lcur.ref)!=='ok');nx?openUnit(nx):openGrid(c)}
+  if(k==='reg')openGrid(c);
   else if(k==='edit')openGrid(c);
   else if(k==='del')delMonth(c);
   else if(k==='imp'){impC=c;$('#limp').click()}
