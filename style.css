@@ -108,3 +108,10 @@ label.chk input{width:22px;height:22px;flex:none}
 .mt .ph img{width:84px;height:84px;object-fit:cover;border-radius:10px;background:var(--pale)}
 #lum{display:grid;gap:10px}
 #lgq{min-height:44px}
+.mt .ult{display:flex;gap:10px;align-items:center;background:var(--pale);border-radius:10px;padding:8px 10px}
+.mt .uv{display:grid;flex:1}
+.mt .uv small{color:var(--muted);font-size:13px}
+.mt .uv b{font-size:26px;letter-spacing:1px;color:var(--emd)}
+.mt .pf{display:grid;justify-items:center;gap:2px;text-decoration:none;color:var(--muted)}
+.mt .pf img{width:72px;height:72px;object-fit:cover;border-radius:8px;background:#fff}
+.mt .pf small{font-size:11px}

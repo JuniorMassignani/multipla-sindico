@@ -221,6 +221,14 @@ const curRef=()=>today().slice(0,7);
 const refName=r=>MESES[+r.slice(5,7)-1]+'/'+r.slice(0,4);
 const prevRef=r=>{let[y,m]=r.split('-').map(Number);m--;if(!m){m=12;y--}return y+'-'+String(m).padStart(2,'0')};
 const lref={}; // mês escolhido em cada card
+const nextRef=r=>{let[y,m]=r.split('-').map(Number);m++;if(m>12){m=1;y++}return y+'-'+String(m).padStart(2,'0')};
+// mês padrão: o atual; se ele já estiver todo lido, o próximo
+function defRef(c){
+  if(lref[c.id])return lref[c.id];
+  const aps=aptsOf(c.id);let r=curRef();
+  while(aps.length&&aps.every(a=>uStatus(a,r)==='ok'))r=nextRef(r);
+  return r;
+}
 async function detId(s){
   const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
   return h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-'+(8|parseInt(h[16],16)&3).toString(16)+h.slice(17,20)+'-'+h.slice(20,32);
@@ -237,16 +245,26 @@ function anterior(a,ref,tipo){
 function uStatus(a,ref){
   const l=leitOf(a.id,ref);if(!l)return'';
   const need=meters(a);
-  const done=need.filter(t=>l[t]!=null&&l['foto_'+t]);
+  const done=need.filter(t=>l[t]!=null&&(l['foto_'+t]||l.obs==='importado'));
   return done.length===need.length?'ok':(l.gas!=null||l.agua!=null)?'pa':'';
 }
 const meters=a=>{const m=[];if(a.id_gas||!a.id_agua)m.push('gas');if(a.id_agua||!a.id_gas)m.push('agua');return m};
 
+let prefDone=new Set();
+async function prefetchPrev(){
+  if(!navigator.onLine)return;
+  for(const c of condos.filter(x=>x.leitura)){
+    const pr=prevRef(defRef(c));
+    for(const l of leits.filter(x=>x.condominio_id===c.id&&x.referencia===pr))
+      for(const p of [l.foto_gas,l.foto_agua])if(p&&!prefDone.has(p)){prefDone.add(p);try{const u=await S.fileUrl(p);if(u)URL.revokeObjectURL(u)}catch(e){}}
+  }
+}
 function renderLei(){
+  setTimeout(prefetchPrev,1500);
   const list=condos.filter(c=>c.leitura).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
   if(!list.length){$('#llist').innerHTML='<div class="empty">Nenhum condomínio marcado para Leituras.</div>';return}
   $('#llist').innerHTML=list.map(c=>{
-    const ref=lref[c.id]||curRef(),aps=aptsOf(c.id);
+    const ref=defRef(c),aps=aptsOf(c.id);
     const ok=aps.filter(a=>uStatus(a,ref)==='ok').length,has=aps.some(a=>leitOf(a.id,ref));
     return `<article class="c lc" data-id="${esc(c.id)}">
 <h2>${esc(c.nome)}<small>${aps.length?aps.length+' unidades':'Sem unidades: importe o modelo do seu sistema'}</small></h2>
@@ -260,7 +278,7 @@ function renderLei(){
 // lista de unidades
 let lcur=null;
 function openGrid(c){
-  lcur={c,ref:lref[c.id]||curRef()};
+  lcur={c,ref:defRef(c)};
   $('#lgt').textContent='Leitura de '+refName(lcur.ref);$('#lgs').textContent=c.nome;$('#lgq').value='';
   drawGrid();$('#lgrid').showModal();
 }
@@ -278,12 +296,15 @@ function openUnit(a){
   const l=leitOf(a.id,lcur.ref)||{};
   lu={a,l,pend:{},fotos:{gas:l.foto_gas||null,agua:l.foto_agua||null},urls:[]};
   $('#lut').textContent='Unidade '+aptName(a);$('#lus').textContent=lcur.c.nome+' · '+refName(lcur.ref);$('#luerr').textContent='';
+  const pr=prevRef(lcur.ref),pl=leitOf(a.id,pr)||{};
   $('#lum').innerHTML=meters(a).map(t=>{const an=anterior(a,lcur.ref,t);return `<div class="mt" data-t="${t}">
-<h4>${t==='gas'?'Gás':'Água'}<span class="an">Anterior: ${an??'—'}</span></h4>
+<h4>${t==='gas'?'Gás':'Água'}</h4>
+<div class="ult"><div class="uv"><small>Última leitura · ${refName(pr)}</small><b>${an!=null?an.toLocaleString('pt-BR'):'—'}</b></div>${pl['foto_'+t]?`<a class="pf" data-pf="${esc(pl['foto_'+t])}" target="_blank" rel="noopener"><img alt="Foto de ${refName(pr)}" data-pimg="${esc(pl['foto_'+t])}"><small>Foto de ${MESES[+pr.slice(5,7)-1].slice(0,3).toLowerCase()}</small></a>`:''}</div>
+<div class="ph"><img alt="" data-img="${t}" hidden><button type="button" class="pri" data-f="${t}">Foto do medidor</button></div>
 <label>Leitura atual<input name="${t}" inputmode="decimal" autocomplete="off" value="${l[t]??''}"></label>
 <div class="cs" data-cs="${t}"></div>
-<div class="ph"><img alt="" data-img="${t}" hidden><button type="button" data-f="${t}">Foto do medidor</button></div>
 </div>`}).join('');
+  for(const el of $('#lum').querySelectorAll('[data-pimg]'))S.fileUrl(el.dataset.pimg).then(u=>{if(u){el.src=u;el.closest('a').href=u}else el.closest('a').remove()});
   for(const t of meters(a)){showPh(t);calc(t)}
   $('#lunext').hidden=!nextApt(a);
   $('#lgrid').open&&$('#lgrid').close();$('#lu').showModal();
@@ -336,7 +357,7 @@ $('#lufrm').addEventListener('submit',async e=>{
 
 // excluir leitura do mês
 function delMonth(c){
-  const ref=lref[c.id]||curRef(),rows=leits.filter(l=>l.condominio_id===c.id&&l.referencia===ref);
+  const ref=defRef(c),rows=leits.filter(l=>l.condominio_id===c.id&&l.referencia===ref);
   $('#askt').textContent='Excluir leitura de '+refName(ref)+'?';
   $('#askp').textContent='Todas as '+rows.length+' leituras de '+c.nome+' neste mês serão apagadas para começar de novo.';
   const d=$('#ask');d.returnValue='';d.showModal();
@@ -347,7 +368,7 @@ function delMonth(c){
 let impC=null;
 $('#limp').addEventListener('change',async e=>{
   const files=[...e.target.files];e.target.value='';if(!files.length||!impC)return;
-  const c=impC,ref=lref[c.id]||curRef();let n=0,u=new Set();
+  const c=impC,ref=defRef(c);let n=0,u=new Set();
   try{
     for(const file of files){
       const rows=await XL.readFile(file);
@@ -386,7 +407,7 @@ async function deliver(blob,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 function exportar(c,t){
-  const ref=lref[c.id]||curRef(),aps=aptsOf(c.id).filter(a=>meters(a).includes(t));
+  const ref=defRef(c),aps=aptsOf(c.id).filter(a=>meters(a).includes(t));
   const rows=[['Identificador','Unidade','Bloco','Tipo','Leitura Anterior','Leitura Atual']];let falt=0;
   for(const a of aps){const l=leitOf(a.id,ref);const at=l&&l[t]!=null?num(l[t]):null;if(at==null)falt++;
     rows.push([a['id_'+t]||'',a.unidade,a.bloco||'',t==='gas'?'GÁS':'ÁGUA',anterior(a,ref,t)??'',at??''])}
@@ -402,7 +423,7 @@ $('#llist').addEventListener('click',e=>{
   const b=e.target.closest('button[data-l]');if(!b)return;
   const c=condos.find(x=>x.id===b.closest('.c').dataset.id);if(!c)return;
   const k=b.dataset.l;
-  if(k==='reg'){lcur={c,ref:lref[c.id]||curRef()};const aps=aptsOf(c.id);const nx=aps.find(a=>uStatus(a,lcur.ref)!=='ok');nx?openUnit(nx):openGrid(c)}
+  if(k==='reg'){lcur={c,ref:defRef(c)};const aps=aptsOf(c.id);const nx=aps.find(a=>uStatus(a,lcur.ref)!=='ok');nx?openUnit(nx):openGrid(c)}
   else if(k==='edit')openGrid(c);
   else if(k==='del')delMonth(c);
   else if(k==='imp'){impC=c;$('#limp').click()}
