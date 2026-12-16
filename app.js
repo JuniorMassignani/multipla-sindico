@@ -512,12 +512,126 @@ function renderRel(){
       const aps=aptsOf(c.id),ok=aps.filter(a=>uStatus(a,rref)==='ok').length;
       return `<article class="c rc"><h2>${esc(c.nome)}<small>${ok} de ${aps.length} unidades lidas</small></h2>
 <div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
-<div class="act"><button type="button" class="pri" disabled title="Próximo passo">Gerar relatório</button></div></article>`}).join('')||'<div class="empty">Nenhum condomínio marcado para Leituras.</div>';
+<div class="act"><button type="button" class="pri" data-rl="rel" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Gerar relatório</button><button type="button" data-rl="fot" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Fotos dos relógios</button></div></article>`}).join('')||'<div class="empty">Nenhum condomínio marcado para Leituras.</div>';
   }
   $('#rlist').innerHTML=html;
 }
 for(const b of document.querySelectorAll('[data-rt]'))b.addEventListener('click',()=>{rtipo=b.dataset.rt;localStorage.setItem('ms.rt',rtipo);renderRel()});
 $('#rref').addEventListener('change',e=>{if(e.target.value){rref=e.target.value;renderRel()}});
+
+$('#rlist').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-rl]');if(!b||b.disabled)return;
+  const c=condos.find(x=>x.id===b.dataset.c);if(!c)return;
+  const t0=b.textContent;b.disabled=true;b.textContent='Gerando...';
+  try{b.dataset.rl==='rel'?await pdfLeituras(c,rref):await pdfFotos(c,rref,(i,n)=>b.textContent='Fotos '+i+' de '+n)}
+  catch(err){console.warn(err);toast(err.message||'Não foi possível gerar o PDF')}
+  finally{b.disabled=false;b.textContent=t0}
+});
+
+// ---------- PDF ----------
+const EMPRESA=['MULTIPLA CONDOMINIOS (CC LANGARO)','26.686.275/0001-14','RUA 284, 447 - SALA','MEIA PRAIA - ITAPEMA/SC - 88220-000'];
+let jsLoad=null;
+function loadPDF(){
+  if(window.jspdf)return Promise.resolve();
+  return jsLoad||(jsLoad=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='vendor/jspdf-4.2.1.min.js';sc.onload=ok;sc.onerror=()=>{jsLoad=null;no(new Error('Não foi possível carregar o gerador de PDF'))};document.head.append(sc)}));
+}
+let logoPng=null;
+async function logo(){
+  if(logoPng)return logoPng;
+  const img=new Image();img.src='icons/logo.svg';await img.decode();
+  const cv=document.createElement('canvas');cv.width=cv.height=240;cv.getContext('2d').drawImage(img,0,0,240,240);
+  return logoPng=cv.toDataURL('image/png');
+}
+const n3=v=>v==null||isNaN(v)?'':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3});
+const dBR=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
+const agora=()=>{const d=new Date();return d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
+async function novoPDF(){
+  await loadPDF();const doc=new jspdf.jsPDF({unit:'mm',format:'a4'});
+  const lg=await logo().catch(()=>null);
+  return {doc,lg};
+}
+function cabec(doc,lg,titulo){
+  const W=210;
+  if(lg)doc.addImage(lg,'PNG',14,9,17,17);
+  doc.setFont('helvetica','bold');doc.setFontSize(17);doc.setTextColor(11,99,173);doc.text('Múltipla',33,17);
+  doc.setFontSize(7.5);doc.text('CONDOMÍNIOS',33,22);doc.setTextColor(0);
+  doc.setFont('courier','bold');doc.setFontSize(9.5);doc.text(EMPRESA[0],W-14,13,{align:'right'});
+  doc.setFont('courier','normal');doc.setFontSize(7.5);EMPRESA.slice(1).forEach((t,i)=>doc.text(t,W-14,17+i*3.3,{align:'right'}));
+  doc.setLineWidth(.3);doc.line(14,29,W-14,29);
+  doc.setFont('courier','bold');doc.setFontSize(13);doc.text(titulo,W/2,37,{align:'center'});
+}
+function rodape(doc){
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('courier','normal');doc.setFontSize(7.5);doc.setTextColor(0);
+    doc.text('Emitido em '+agora()+(me&&me.nome?' por '+me.nome:'')+' - Múltipla Síndico',14,289);doc.text(i+' de '+n,196,289,{align:'right'})}
+}
+function caixa(doc,y,linhas){
+  const h=6+linhas.length*5.5;doc.setLineWidth(.3);doc.rect(14,y,182,h);
+  linhas.forEach(([k,v],i)=>{doc.setFont('courier','bold');doc.setFontSize(9);doc.text(k,70,y+6+i*5.5,{align:'right'});doc.setFont('courier','normal');doc.text(String(v),72,y+6+i*5.5)});
+  return y+h+5;
+}
+function periodo(c,ref){
+  const ds=r=>leits.filter(l=>l.condominio_id===c.id&&l.referencia===r).map(l=>l.data).filter(Boolean).sort();
+  const p=ds(prevRef(ref)),a=ds(ref);
+  const fim=a.length?a[a.length-1]:'',ini=p.length?p[p.length-1]:'';
+  return ini&&fim?dBR(ini)+' à '+dBR(fim):fim?dBR(fim):refName(ref);
+}
+async function pdfLeituras(c,ref){
+  const {doc,lg}=await novoPDF();const aps=aptsOf(c.id);
+  ['agua','gas'].forEach((t,pi)=>{
+    if(pi)doc.addPage();cabec(doc,lg,'RELATÓRIO DE LEITURAS E CONSUMOS');
+    let y=caixa(doc,42,[['Condomínio',c.nome],['Leitura',t==='gas'?'GÁS':'ÁGUA'],['Referência',refName(ref)],['Data Leitura',periodo(c,ref)]]);
+    const X=[15,45,112,150,195],H=['UNIDADE','BLOCO','LEITURA ANTERIOR','LEITURA ATUAL','CONSUMO'];
+    const head=()=>{doc.setFillColor(225,225,225);doc.rect(14,y,182,6,'F');doc.setFont('courier','bold');doc.setFontSize(8);
+      H.forEach((h,i)=>doc.text(h,X[i],y+4.2,i>=2?{align:'right'}:undefined));y+=6};
+    head();let tot=0,n=0;doc.setFontSize(8.5);
+    for(const a of aps.filter(a=>meters(a).includes(t))){
+      if(y>275){doc.addPage();cabec(doc,lg,'RELATÓRIO DE LEITURAS E CONSUMOS');y=44;head()}
+      const l=leitOf(a.id,ref),at=l&&l[t]!=null?num(l[t]):null,an=anterior(a,ref,t),cs=at!=null&&an!=null?at-an:null;
+      if(cs!=null)tot+=cs;n++;
+      if(n%2===0){doc.setFillColor(244,246,248);doc.rect(14,y,182,5.6,'F')}
+      doc.setFont('courier','normal');doc.text(String(a.unidade),X[0],y+4);doc.text(String(a.bloco||''),X[1],y+4);
+      doc.text(n3(an),X[2],y+4,{align:'right'});doc.text(at==null?'—':n3(at),X[3],y+4,{align:'right'});doc.text(cs==null?'':n3(cs),X[4],y+4,{align:'right'});
+      doc.setDrawColor(150);doc.setLineWidth(.15);doc.line(14,y+5.6,196,y+5.6);doc.setDrawColor(0);y+=5.6;
+    }
+    doc.setLineWidth(.3);doc.line(14,y+9,196,y+9);doc.setFont('courier','bold');
+    doc.text(n+' registro(s) encontrado(s)',X[1],y+4.5);doc.text(n3(tot),X[4],y+4.5,{align:'right'});
+  });
+  rodape(doc);
+  await deliver(doc.output('blob'),'Relatório de Leituras - '+c.nome.replace(/[\\/:*?"<>|]/g,'')+' - '+ref+'.pdf');
+}
+async function imgData(path){
+  const u=path&&await S.fileUrl(path);if(!u)return null;
+  try{const im=new Image();im.src=u;await im.decode();
+    const k=Math.min(1,900/Math.max(im.naturalWidth,im.naturalHeight));const cv=document.createElement('canvas');
+    cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+    return {d:cv.toDataURL('image/jpeg',.75),w:cv.width,h:cv.height}}catch(e){return null}finally{URL.revokeObjectURL(u)}
+}
+async function pdfFotos(c,ref,prog){
+  const {doc,lg}=await novoPDF();const aps=aptsOf(c.id);let y=0,first=true,falt=0;
+  const nova=()=>{if(!first)doc.addPage();first=false;cabec(doc,lg,'FOTOS DOS RELÓGIOS');doc.setFont('courier','normal');doc.setFontSize(9);
+    doc.text(c.nome+' · '+refName(ref),105,43,{align:'center'});y=48};
+  nova();
+  for(const [i,a] of aps.entries()){
+    prog&&prog(i+1,aps.length);
+    const l=leitOf(a.id,ref)||{},ms=meters(a).slice().reverse(); // água, depois gás
+    const BH=110;if(y+BH>282)nova();
+    doc.setFont('courier','bold');doc.setFontSize(11);doc.text('Unidade '+aptName(a).replace('·','-'),14,y+5);
+    const colW=88;
+    for(const [j,t] of ms.entries()){
+      const x=14+j*(colW+6),at=l[t]!=null?num(l[t]):null,an=anterior(a,ref,t);
+      doc.setFont('courier','bold');doc.setFontSize(9);doc.text(t==='gas'?'GÁS':'ÁGUA',x,y+11);
+      doc.setFont('courier','normal');doc.text('Atual: '+(at==null?'—':n3(at))+'   Anterior: '+(an==null?'—':n3(an)),x,y+15.5);
+      const im=await imgData(l['foto_'+t]);
+      doc.setDrawColor(180);doc.rect(x,y+18,colW,84);doc.setDrawColor(0);
+      if(im){const k=Math.min(colW/im.w,84/im.h),w=im.w*k,h=im.h*k;doc.addImage(im.d,'JPEG',x+(colW-w)/2,y+18+(84-h)/2,w,h)}
+      else{falt++;doc.setTextColor(140);doc.text(l['foto_'+t]?'Foto não disponível offline':'Sem foto',x+colW/2,y+60,{align:'center'});doc.setTextColor(0)}
+    }
+    y+=BH+4;
+  }
+  rodape(doc);
+  await deliver(doc.output('blob'),'Fotos dos Relógios - '+c.nome.replace(/[\\/:*?"<>|]/g,'')+' - '+ref+'.pdf');
+}
 
 // Status de sincronização no topo
 async function showSync(){
@@ -550,9 +664,9 @@ function screen(n){for(const id of ['login','wait','app'])$('#'+id).hidden=id!==
 async function checkMe(session){
   const cached=JSON.parse(localStorage.getItem('ms.me')||'null');
   if(!navigator.onLine&&cached&&cached.id===session.user.id)return cached;
-  const{data,error}=await S.sb.from('equipe').select('aprovado,admin').eq('user_id',session.user.id).maybeSingle();
+  const{data,error}=await S.sb.from('equipe').select('aprovado,admin,nome').eq('user_id',session.user.id).maybeSingle();
   if(error)return cached&&cached.id===session.user.id?cached:{id:session.user.id,aprovado:false};
-  const r={id:session.user.id,aprovado:!!(data&&data.aprovado),admin:!!(data&&data.admin)};
+  const r={id:session.user.id,aprovado:!!(data&&data.aprovado),admin:!!(data&&data.admin),nome:(data&&data.nome)||session.user.email||''};
   localStorage.setItem('ms.me',JSON.stringify(r));return r;
 }
 async function showApp(session){
