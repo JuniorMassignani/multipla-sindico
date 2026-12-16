@@ -20,7 +20,7 @@
 <button type="button" id="logout" class="ghost">Sair</button>
 </div>
 </div>
-<nav aria-label="Seções" id="nav" hidden><button type="button" class="tab on" data-tab="cad">Cadastros</button><button type="button" class="tab" data-tab="man">Manutenções</button><button type="button" class="tab" data-tab="lei">Leituras</button><span class="off" title="Próximo passo">Relatório do mês</span><button type="button" id="teamb" class="ghost" hidden>Equipe</button></nav>
+<nav aria-label="Seções" id="nav" hidden><button type="button" class="tab on" data-tab="cad">Cadastros</button><button type="button" class="tab" data-tab="man">Manutenções</button><button type="button" class="tab" data-tab="lei">Leituras</button><button type="button" class="tab" data-tab="rel">Relatórios</button><button type="button" id="teamb" class="ghost" hidden>Equipe</button></nav>
 </div></header>
 
 <section id="login" class="login" hidden>
@@ -63,6 +63,13 @@
 <div id="leiv" hidden>
 <main><div class="wrap" id="llist"></div>
 <div class="foot">Para um condomínio aparecer aqui, marque "Mostrar na aba Leituras" no Editar dele.</div></main>
+</div>
+<div id="relv" hidden>
+<div class="bar"><div class="wrap rbar">
+<div class="seg" role="tablist" aria-label="Tipo de relatório"><button type="button" role="tab" data-rt="man">Relatórios de manutenções</button><button type="button" role="tab" data-rt="lei">Relatórios de leitura Gás/Água</button></div>
+<label class="rmes">Mês<input type="month" id="rref"></label>
+</div></div>
+<main><h2 class="wrap rtit" id="rtit"></h2><div class="wrap" id="rlist"></div></main>
 </div>
 </section>
 

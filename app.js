@@ -20,7 +20,7 @@ function ficha(c){
   return l.join('\n');
 }
 
-async function load(){ condos = await S.all('condominios'); manuts = await S.all('manutencoes'); aptos = await S.all('apartamentos'); leits = await S.all('leituras'); render(); renderMan(); renderLei(); }
+async function load(){ condos = await S.all('condominios'); manuts = await S.all('manutencoes'); aptos = await S.all('apartamentos'); leits = await S.all('leituras'); render(); renderMan(); renderLei(); if(tab==='rel')renderRel(); }
 
 function render(){
   const q=$('#q').value.trim().toLowerCase();
@@ -88,7 +88,8 @@ let tab=localStorage.getItem('ms.tab')||'cad';
 function showTab(t){
   tab=t;localStorage.setItem('ms.tab',t);
   for(const b of document.querySelectorAll('nav .tab'))b.classList.toggle('on',b.dataset.tab===t);
-  $('#cadv').hidden=t!=='cad';$('#manv').hidden=t!=='man';$('#leiv').hidden=t!=='lei';
+  $('#cadv').hidden=t!=='cad';$('#manv').hidden=t!=='man';$('#leiv').hidden=t!=='lei';$('#relv').hidden=t!=='rel';
+  if(t==='rel')try{renderRel()}catch(e){}
 }
 for(const b of document.querySelectorAll('nav .tab'))b.addEventListener('click',()=>showTab(b.dataset.tab));
 showTab(tab);
@@ -481,6 +482,34 @@ $('#llist').addEventListener('click',e=>{
   else if(k==='xg')exportar(c,'gas');
   else if(k==='xa')exportar(c,'agua');
 });
+
+// ---------- Relatórios ----------
+let rtipo=localStorage.getItem('ms.rt')||'man',rref=null;
+function renderRel(){
+  if(!rref)rref=curRef();
+  $('#rref').value=rref;
+  for(const b of document.querySelectorAll('[data-rt]')){b.classList.toggle('on',b.dataset.rt===rtipo);b.setAttribute('aria-selected',b.dataset.rt===rtipo)}
+  $('#rtit').textContent=(rtipo==='man'?'Manutenções':'Leituras de gás e água')+' · '+refName(rref);
+  let html='';
+  if(rtipo==='man'){
+    const list=condos.filter(c=>c.manutencao).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+    html=list.map(c=>{
+      const rs=manuts.filter(r=>r.condominio_id===c.id&&!r.deleted&&String(r.data||'').slice(0,7)===rref);
+      const nm=rs.filter(r=>(r.tipo||'manutencao')==='manutencao').length,na=rs.length-nm;
+      return `<article class="c rc"><h2>${esc(c.nome)}<small>${rs.length?nm+' manutenç'+(nm===1?'ão':'ões')+' · '+na+' aquisiç'+(na===1?'ão':'ões'):'Nada registrado neste mês'}</small></h2>
+<div class="act"><button type="button" class="pri" disabled title="Próximo passo">Gerar relatório</button></div></article>`}).join('')||'<div class="empty">Nenhum condomínio marcado para Manutenções.</div>';
+  }else{
+    const list=condos.filter(c=>c.leitura).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+    html=list.map(c=>{
+      const aps=aptsOf(c.id),ok=aps.filter(a=>uStatus(a,rref)==='ok').length;
+      return `<article class="c rc"><h2>${esc(c.nome)}<small>${ok} de ${aps.length} unidades lidas</small></h2>
+<div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
+<div class="act"><button type="button" class="pri" disabled title="Próximo passo">Gerar relatório</button></div></article>`}).join('')||'<div class="empty">Nenhum condomínio marcado para Leituras.</div>';
+  }
+  $('#rlist').innerHTML=html;
+}
+for(const b of document.querySelectorAll('[data-rt]'))b.addEventListener('click',()=>{rtipo=b.dataset.rt;localStorage.setItem('ms.rt',rtipo);renderRel()});
+$('#rref').addEventListener('change',e=>{if(e.target.value){rref=e.target.value;renderRel()}});
 
 // Status de sincronização no topo
 async function showSync(){
