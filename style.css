@@ -59,3 +59,5 @@ label{display:grid;gap:4px;font-size:14px;font-weight:600}
 .tm em{font-style:normal;font-size:13px;color:var(--muted);display:block}
 nav .ghost{min-height:30px;padding:2px 12px;font-size:14px;border-radius:999px}
 .tag{display:inline-block;vertical-align:middle;margin-left:8px;background:#c0002e;color:#fff;font-size:12px;font-weight:800;letter-spacing:.02em;padding:2px 8px;border-radius:999px}
+.row .sp{flex:1}
+button.danger{color:#c0002e;border-color:#c0002e;background:transparent}

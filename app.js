@@ -35,7 +35,6 @@ ${FIELDS.filter(([k])=>c[k]&&CARD.includes(k)).map(([k,t])=>`<div class="f"><div
 <button type="button" data-a="all">Copiar ficha</button>
 <a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(ficha(c))}">WhatsApp</a>
 <button type="button" data-a="edit">Editar</button>
-<button type="button" data-a="del">Excluir</button>
 </div></article>`).join('');
 }
 
@@ -51,6 +50,7 @@ function openForm(c){
   editing=c||null;const f=$('#frm');f.reset();$('#ferr').textContent='';
   $('#dt').textContent=c?'Editar condomínio':'Novo condomínio';
   if(c)for(const el of f.elements)if(el.name)el.value=c[el.name]||'';
+  $('#del').hidden=!c;
   $('#dlg').showModal();f.nome.focus();
 }
 function confirmDel(c){
@@ -63,6 +63,7 @@ function confirmDel(c){
 $('#frm').cnpj.addEventListener('input',e=>e.target.value=maskCnpj(e.target.value));
 $('#frm').cep.addEventListener('input',e=>e.target.value=maskCep(e.target.value));
 $('#cancel').addEventListener('click',()=>$('#dlg').close());
+$('#del').addEventListener('click',()=>{const c=editing;if(!c)return;$('#dlg').close();confirmDel(c)});
 $('#frm').addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,o={};
   for(const el of f.elements)if(el.name)o[el.name]=el.value.trim()||null;
@@ -79,7 +80,6 @@ $('#list').addEventListener('click',e=>{
   if(b.dataset.cp)copy(c[b.dataset.cp]);
   else if(b.dataset.a==='all')copy(ficha(c));
   else if(b.dataset.a==='edit')openForm(c);
-  else if(b.dataset.a==='del')confirmDel(c);
 });
 
 // Status de sincronização no topo
