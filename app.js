@@ -49,9 +49,10 @@ let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on
 function openForm(c){
   editing=c||null;const f=$('#frm');f.reset();$('#ferr').textContent='';
   $('#dt').textContent=c?'Editar condomínio':'Novo condomínio';
-  if(c)for(const el of f.elements)if(el.name){if(el.type==='checkbox')el.checked=!!c[el.name];else el.value=c[el.name]||''}
+  if(c)for(const el of f.elements)if(el.name){if(el.type==='checkbox')el.checked=/^leitura_/.test(el.name)?c[el.name]!==false:!!c[el.name];else el.value=c[el.name]||''}
+  medForm();
   $('#del').hidden=!c;
-  $('#linit').hidden=!c;if(c){limRef=prevRef(curRef());limT='gas';try{drawLim()}catch(e){}}
+  $('#linit').hidden=!c;if(c){limRef=prevRef(curRef());limT=cMed(c)[0];try{drawLim()}catch(e){}}
   $('#dlg').showModal();
 }
 function confirmDel(c){
@@ -69,6 +70,7 @@ $('#frm').addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,o={};
   for(const el of f.elements)if(el.name)o[el.name]=el.type==='checkbox'?el.checked:(el.value.trim()||null);
   if(!o.nome){$('#ferr').textContent='Informe o nome do condomínio.';f.nome.focus();return}
+  if(o.leitura&&!o.leitura_gas&&!o.leitura_agua){$('#ferr').textContent='Marque pelo menos um medidor (gás ou água).';return}
   if(o.cnpj&&!cnpjOk(o.cnpj)){$('#ferr').textContent='CNPJ inválido. Confira os números.';f.cnpj.focus();return}
   await S.save('condominios',editing?{...editing,...o}:o);
   $('#dlg').close();await load();toast(navigator.onLine?'Salvo':'Salvo no aparelho. Envio quando tiver internet');
@@ -252,7 +254,9 @@ function uStatus(a,ref){
   const done=need.filter(t=>l[t]!=null&&(l['foto_'+t]||l.obs==='importado'));
   return done.length===need.length?'ok':(l.gas!=null||l.agua!=null)?'pa':'';
 }
-const meters=a=>{const m=[];if(a.id_gas||!a.id_agua)m.push('gas');if(a.id_agua||!a.id_gas)m.push('agua');return m};
+// medidores do condomínio (Editar > Medidores) e, dentro dele, os que a unidade tem identificador
+const cMed=c=>{const m=[];if(!c||c.leitura_gas!==false)m.push('gas');if(!c||c.leitura_agua!==false)m.push('agua');return m.length?m:['gas','agua']};
+const meters=a=>{const cm=cMed(condos.find(c=>c.id===a.condominio_id));const m=[];if(a.id_gas||!a.id_agua)m.push('gas');if(a.id_agua||!a.id_gas)m.push('agua');const r=m.filter(t=>cm.includes(t));return r.length?r:cm};
 
 let prefDone=new Set();
 async function prefetchPrev(){
@@ -276,7 +280,7 @@ function renderLei(){
 ${fz?`<p class="fz">Leitura de ${refName(ref)} finalizada em ${dBR(fz.slice(0,10))}. Para mudar algo, toque no cadeado.</p>`:''}
 <div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
 <div class="act"><button type="button" class="pri" data-l="reg" ${aps.length&&!fz?'':'disabled'}>Registrar leitura</button><button type="button" data-l="edit" ${has&&!fz?'':'disabled'}>Editar leitura</button><button type="button" class="danger" data-l="del" ${has&&!fz?'':'disabled'}>Excluir</button></div>
-<div class="act2"><button type="button" data-l="xg" ${aps.length?'':'disabled'}>Exportar gás</button><button type="button" data-l="xa" ${aps.length?'':'disabled'}>Exportar água</button></div>
+<div class="act2">${cMed(c).map(t=>`<button type="button" data-l="${t==='gas'?'xg':'xa'}" ${aps.length?'':'disabled'}>Exportar ${tNome(t)}</button>`).join('')}</div>
 </article>`}).join('');
 }
 
@@ -488,6 +492,12 @@ async function importItens(c,ref,itens){
 let impC=null,limRef=null,limT='gas';
 const tNome=t=>t==='gas'?'gás':'água';
 const iniLk=(c,t)=>c&&(c.leituras_fechadas||{})['inicial_'+t];
+function medForm(){const f=$('#frm');$('#lmed').hidden=!f.leitura.checked;
+  const m=[f.leitura_gas.checked&&'gas',f.leitura_agua.checked&&'agua'].filter(Boolean);
+  for(const b of $('#litp').children)b.hidden=m.length>0&&!m.includes(b.dataset.lt);
+  $('#litp').style.gridTemplateColumns=m.length===1?'1fr':'';
+  if(m.length&&!m.includes(limT)){limT=m[0];if(editing&&limRef)drawLim()}}
+$('#frm').addEventListener('change',e=>{if(/^leitura/.test(e.target.name||''))medForm()});
 function drawLim(){
   const k=iniLk(editing,limT);if(k&&k.ref)limRef=k.ref;
   $('#lim b').textContent=refName(limRef);for(const b of $('#litp').children)b.classList.toggle('on',b.dataset.lt===limT);
@@ -670,7 +680,7 @@ function periodo(c,ref){
 }
 async function pdfLeituras(c,ref){
   const {doc,lg}=await novoPDF();const aps=aptsOf(c.id);
-  ['agua','gas'].forEach((t,pi)=>{
+  ['agua','gas'].filter(t=>cMed(c).includes(t)).forEach((t,pi)=>{
     if(pi)doc.addPage();cabec(doc,lg,'RELATÓRIO DE LEITURAS E CONSUMOS');
     let y=caixa(doc,42,[['Condomínio',c.nome],['Leitura',t==='gas'?'GÁS':'ÁGUA'],['Referência',refName(ref)],['Data Leitura',periodo(c,ref)]]);
     const X=[15,45,112,150,195],H=['UNIDADE','BLOCO','LEITURA ANTERIOR','LEITURA ATUAL','CONSUMO'];
