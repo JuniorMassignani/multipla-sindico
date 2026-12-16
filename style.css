@@ -147,3 +147,7 @@ h3[tabindex]:focus{outline:none}
 .linit legend{font-weight:700;padding:0 6px}
 .linit p{margin:0;font-size:13px}
 .lirow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#litp{flex:none;max-width:none}
+.lidl{display:grid;gap:6px;max-height:60vh;overflow:auto}
+.lidl label{display:grid;grid-template-columns:1fr 140px;align-items:center;gap:10px;margin:0}
+.lidl input{margin:0}

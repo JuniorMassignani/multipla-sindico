@@ -97,9 +97,11 @@
 <label>Administradora<input name="administradora" autocomplete="off"></label>
 <label class="chk"><input type="checkbox" name="manutencao"> Mostrar na aba Manutenções</label>
 <label class="chk"><input type="checkbox" name="leitura"> Mostrar na aba Leituras</label>
-<fieldset id="linit" class="linit" hidden><legend>Leitura inicial (gás e água)</legend>
-<p class="muted">Use uma vez só, para começar o histórico. Escolha o mês da última leitura já feita (antes de usar o app) e selecione os arquivos do sistema de gás e água. Ela vira a "leitura anterior" do mês seguinte. Leituras já registradas no app não são alteradas.</p>
-<div class="lirow"><span class="mp" id="lim"><button type="button" data-mv="-1" aria-label="Mês anterior">‹</button><b></b><button type="button" data-mv="1" aria-label="Próximo mês">›</button></span><button type="button" id="linitb">Cadastrar leitura inicial</button></div>
+<fieldset id="linit" class="linit" hidden><legend>Cadastrar leitura inicial</legend>
+<p class="muted">Use uma vez só, para começar o histórico. Escolha o medidor e o mês da última leitura já feita (antes de usar o app). Depois importe o arquivo do sistema ou digite os números. Ela vira a "leitura anterior" do mês seguinte.</p>
+<div class="seg" id="litp" role="tablist" aria-label="Medidor"><button type="button" role="tab" data-lt="gas" class="on">Gás</button><button type="button" role="tab" data-lt="agua">Água</button></div>
+<div class="lirow"><span class="mp" id="lim"><button type="button" data-mv="-1" aria-label="Mês anterior">‹</button><b></b><button type="button" data-mv="1" aria-label="Próximo mês">›</button></span></div>
+<div class="lirow"><button type="button" id="linitb">Importar arquivo</button><button type="button" id="linitd">Digitar leituras</button></div>
 </fieldset>
 <label>Observações<textarea name="obs" placeholder="Banco, conta, horários, códigos de acesso..."></textarea></label>
 <div class="err" id="ferr"></div>
@@ -146,6 +148,12 @@
 <div class="row"><button value="x">Fechar</button></div>
 </form></dialog>
 
+<dialog id="lid"><form id="lidf" method="dialog" novalidate>
+<h3 id="lidt" tabindex="-1" autofocus>Leitura inicial</h3><p class="muted" id="lids"></p>
+<div id="lidl" class="lidl"></div>
+<div class="err" id="liderr"></div>
+<div class="row"><span class="sp"></span><button type="button" id="lidc">Cancelar</button><button class="pri" type="button" id="lidok">Salvar</button></div>
+</form></dialog>
 <dialog id="lu"><form id="lufrm" novalidate>
 <h3 id="lut" tabindex="-1" autofocus>Unidade</h3><p class="muted" id="lus"></p>
 <div id="lum"></div>
@@ -153,7 +161,7 @@
 <div class="row"><button type="button" id="lucancel">← Voltar</button><button type="submit" value="s">Salvar</button><button class="pri" type="submit" value="n" id="lunext">Salvar e próxima</button></div>
 </form></dialog>
 <input type="file" id="lfile" accept="image/*" capture="environment" hidden>
-<input type="file" id="limp" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+<input type="file" id="limp" accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="vendor/supabase-2.120.1.js"></script>

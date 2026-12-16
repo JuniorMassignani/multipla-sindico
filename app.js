@@ -51,7 +51,7 @@ function openForm(c){
   $('#dt').textContent=c?'Editar condomínio':'Novo condomínio';
   if(c)for(const el of f.elements)if(el.name){if(el.type==='checkbox')el.checked=!!c[el.name];else el.value=c[el.name]||''}
   $('#del').hidden=!c;
-  $('#linit').hidden=!c;if(c){limRef=prevRef(curRef());try{drawLim()}catch(e){}}
+  $('#linit').hidden=!c;if(c){limRef=prevRef(curRef());limT='gas';try{drawLim()}catch(e){}}
   $('#dlg').showModal();
 }
 function confirmDel(c){
@@ -484,19 +484,50 @@ async function importItens(c,ref,itens){
   }
   return u.size;
 }
-// leitura inicial (no Editar do condomínio): grava os arquivos como a leitura do mês escolhido
-let impC=null,limRef=null;
-function drawLim(){$('#lim b').textContent=refName(limRef)}
+// leitura inicial (no Editar do condomínio): escolhe medidor e mês, importa o arquivo ou digita
+let impC=null,limRef=null,limT='gas';
+const tNome=t=>t==='gas'?'gás':'água';
+function drawLim(){$('#lim b').textContent=refName(limRef);for(const b of $('#litp').children)b.classList.toggle('on',b.dataset.lt===limT)}
+$('#litp').addEventListener('click',e=>{const b=e.target.closest('[data-lt]');if(b){limT=b.dataset.lt;drawLim()}});
 $('#lim').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;limRef=+b.dataset.mv>0?nextRef(limRef):prevRef(limRef);drawLim()});
+async function habLeitura(c){if(!c.leitura){const nc={...c,leitura:true};delete nc._local;await S.save('condominios',nc);$('#frm').leitura.checked=true}}
 $('#linitb').addEventListener('click',()=>{if(!editing)return;impC=editing;$('#limp').click()});
 $('#limp').addEventListener('change',async e=>{
-  const files=[...e.target.files];e.target.value='';if(!files.length||!impC)return;
-  const c=impC,ref=nextRef(limRef);let n=0;
+  const file=e.target.files[0];e.target.value='';if(!file||!impC)return;
+  const c=impC,t=limT,ref=nextRef(limRef);
   try{
-    for(const file of files)n=Math.max(n,await importItens(c,ref,(await lerModelo(file)).itens));
-    if(!c.leitura){const nc={...c,leitura:true};delete nc._local;await S.save('condominios',nc);$('#frm').leitura.checked=true}
-    await load();toast('Leitura inicial de '+refName(limRef)+' cadastrada: '+n+' unidades');
+    const m=await lerModelo(file),it=m.itens.filter(x=>x.t===t);
+    if(!it.length)throw new Error('Este arquivo não tem leituras de '+tNome(t)+'. Confira o medidor escolhido.');
+    const n=await importItens(c,ref,it);
+    await habLeitura(c);await load();toast('Leitura inicial de '+tNome(t)+' ('+refName(limRef)+') cadastrada: '+n+' unidades');
   }catch(err){console.warn(err);toast(err.message||'Não foi possível ler o arquivo')}
+});
+let lid=null;
+$('#linitd').addEventListener('click',()=>{
+  if(!editing)return;const c=editing,t=limT,ref=limRef,aps=aptsOf(c.id).filter(a=>!a.deleted);
+  if(!aps.length){toast('Nenhuma unidade cadastrada neste condomínio. Importe o arquivo primeiro.');return}
+  lid={c,t,ref,aps};
+  $('#lidt').textContent='Leitura inicial de '+tNome(t);$('#lids').textContent=c.nome+' · '+refName(ref);$('#liderr').textContent='';
+  $('#lidl').innerHTML=aps.map(a=>{const l=leitOf(a.id,ref)||{};return `<label>Unidade ${esc(aptName(a))}<input data-a="${a.id}" inputmode="decimal" autocomplete="off" value="${l[t]??''}"></label>`}).join('');
+  $('#lid').showModal();
+});
+$('#lidc').addEventListener('click',()=>$('#lid').close());
+$('#lidok').addEventListener('click',async()=>{
+  if(!lid)return;const {c,t,ref}=lid;let n=0;
+  const ins=[...$('#lidl').querySelectorAll('input')];
+  for(const i of ins){const x=i.value.trim().replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');if(x!==''&&isNaN(Number(x))){$('#liderr').textContent='Número inválido: '+i.value;i.focus();return}}
+  try{
+    for(const i of ins){
+      const x=i.value.trim().replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'),v=x===''?null:Number(x);
+      const aid=i.dataset.a,id=await detId(aid+'|'+ref),l0=leits.find(l=>l.id===id&&!l.deleted);
+      if(v==null&&!(l0&&l0[t]!=null))continue;
+      if(l0&&l0[t]===v)continue;
+      const l=l0||{id,condominio_id:c.id,apartamento_id:aid,referencia:ref,data:today(),obs:'importado'};
+      const nl={...l,[t]:v,deleted:false};delete nl._local;
+      await S.save('leituras',nl);leits=leits.filter(x=>x.id!==id).concat(nl);if(v!=null)n++;
+    }
+    await habLeitura(c);$('#lid').close();await load();toast('Leitura inicial de '+tNome(t)+' ('+refName(ref)+') salva');
+  }catch(err){console.warn(err);$('#liderr').textContent=err.message||'Não foi possível salvar'}
 });
 
 
