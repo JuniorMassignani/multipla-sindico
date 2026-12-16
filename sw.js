@@ -1,6 +1,6 @@
 // Guarda os arquivos do app no aparelho para abrir sem internet.
-const V = 'ms-v1';
-const FILES = ['./', 'index.html', 'style.css', 'config.js', 'store.js', 'app.js', 'vendor/supabase-2.120.1.js', 'manifest.webmanifest', 'icons/logo.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+const V = 'ms-v2';
+const FILES = ['./', 'index.html', 'style.css', 'config.js', 'store.js', 'app.js', 'vendor/supabase-2.120.1.js', 'manifest.webmanifest', 'icons/logo.svg', 'icons/app.svg', 'icons/app-192.png', 'icons/app-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
