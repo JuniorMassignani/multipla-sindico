@@ -51,6 +51,7 @@ function openForm(c){
   $('#dt').textContent=c?'Editar condomínio':'Novo condomínio';
   if(c)for(const el of f.elements)if(el.name){if(el.type==='checkbox')el.checked=!!c[el.name];else el.value=c[el.name]||''}
   $('#del').hidden=!c;
+  $('#linit').hidden=!c;if(c){limRef=prevRef(curRef());try{drawLim()}catch(e){}}
   $('#dlg').showModal();
 }
 function confirmDel(c){
@@ -274,8 +275,7 @@ function renderLei(){
 <div class="ref"><span class="mp"><button type="button" data-mv="-1" aria-label="Mês anterior">‹</button><b>${refName(ref)}</b><button type="button" data-mv="1" aria-label="Próximo mês">›</button></span><span class="muted">${ok} de ${aps.length} lidas</span><button type="button" class="lock ${fz?'on':''}" data-l="lock" ${aps.length?'':'disabled'} title="${fz?'Leitura finalizada. Toque para reabrir':'Finalizar e travar a leitura do mês'}">${fz?'🔒 Finalizada':'🔓 Finalizar'}</button></div>
 ${fz?`<p class="fz">Leitura de ${refName(ref)} finalizada em ${dBR(fz.slice(0,10))}. Para mudar algo, toque no cadeado.</p>`:''}
 <div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
-<div class="act"><button type="button" class="pri" data-l="reg" ${aps.length&&!fz?'':'disabled'}>Registrar leitura</button><button type="button" data-l="edit" ${has&&!fz?'':'disabled'}>Editar leitura</button></div>
-<div class="act2"><button type="button" data-l="imp" ${dis} title="Usado na primeira leitura do condomínio: traz a leitura base e os identificadores do sistema">Importar leitura anterior</button><button type="button" class="danger" data-l="del" ${has&&!fz?'':'disabled'}>Excluir</button></div>
+<div class="act"><button type="button" class="pri" data-l="reg" ${aps.length&&!fz?'':'disabled'}>Registrar leitura</button><button type="button" data-l="edit" ${has&&!fz?'':'disabled'}>Editar leitura</button><button type="button" class="danger" data-l="del" ${has&&!fz?'':'disabled'}>Excluir</button></div>
 <div class="act2"><button type="button" data-l="xg" ${aps.length?'':'disabled'}>Exportar gás</button><button type="button" data-l="xa" ${aps.length?'':'disabled'}>Exportar água</button></div>
 </article>`}).join('');
 }
@@ -484,52 +484,22 @@ async function importItens(c,ref,itens){
   }
   return u.size;
 }
-let impC=null;
+// leitura inicial (no Editar do condomínio): grava os arquivos como a leitura do mês escolhido
+let impC=null,limRef=null;
+function drawLim(){$('#lim b').textContent=refName(limRef)}
+$('#lim').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;limRef=+b.dataset.mv>0?nextRef(limRef):prevRef(limRef);drawLim()});
+$('#linitb').addEventListener('click',()=>{if(!editing)return;impC=editing;$('#limp').click()});
 $('#limp').addEventListener('change',async e=>{
   const files=[...e.target.files];e.target.value='';if(!files.length||!impC)return;
-  const c=impC,ref=defRef(c);let n=0;
+  const c=impC,ref=nextRef(limRef);let n=0;
   try{
     for(const file of files)n=Math.max(n,await importItens(c,ref,(await lerModelo(file)).itens));
-    await load();toast(n+' unidades importadas (leituras já registradas no app não são alteradas)');
+    if(!c.leitura){const nc={...c,leitura:true};delete nc._local;await S.save('condominios',nc);$('#frm').leitura.checked=true}
+    await load();toast('Leitura inicial de '+refName(limRef)+' cadastrada: '+n+' unidades');
   }catch(err){console.warn(err);toast(err.message||'Não foi possível ler o arquivo')}
 });
 
-// importação em massa: vários arquivos, o app descobre o condomínio de cada um
-function acharCondo(m){
-  let best=null;
-  for(const c of condos.filter(x=>x.leitura)){
-    const ref=defRef(c),aps=aptsOf(c.id);if(!aps.length)continue;
-    const mp=new Map(aps.map(a=>[nKey(a.bloco,a.unidade),a]));
-    let un=0,an=0,dif=0;
-    for(const it of m.itens){const a=mp.get(nKey(it.bl,it.un));if(!a)continue;un++;
-      const v=anterior(a,ref,it.t);if(v!=null&&it.an!=null){if(Math.abs(v-it.an)<1e-6)an++;else dif++}}
-    const sc=an*1000+un;
-    if(un>=Math.ceil(m.itens.length*.8)&&un>=aps.length*.5&&(!best||sc>best.sc))best={c,sc,un,an,dif};
-  }
-  return best;
-}
-let mx=[];
-$('#lmxf').addEventListener('change',async e=>{
-  const files=[...e.target.files];e.target.value='';if(!files.length)return;
-  mx=[];
-  for(const f of files){try{const m=await lerModelo(f);const b=acharCondo(m);mx.push({...m,cid:b?b.c.id:'',an:b?b.an:0,dif:b?b.dif:0})}catch(err){mx.push({name:f.name,erro:err.message,itens:[]})}}
-  drawMx();$('#lmx').showModal();
-});
-function drawMx(){
-  const opts=condos.filter(x=>x.leitura).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
-  $('#lmxl').innerHTML=mx.map((m,k)=>m.erro?`<div class="mxr err"><b>${esc(m.name)}</b><small>${esc(m.erro)}</small></div>`:
-`<div class="mxr ${m.cid?'':'warn'}"><b>${esc(m.name)}</b><small>${m.tipo==='gas'?'Gás':m.tipo==='agua'?'Água':'Gás e água'} · ${m.itens.length} unidades${m.cid?(m.an?' · leitura anterior confere em '+m.an+' de '+m.itens.length:' · reconhecido pelas unidades'):' · condomínio não reconhecido'}</small>${m.cid&&m.dif?`<small class="dif">Atenção: em ${m.dif} unidade(s) a leitura anterior do arquivo é diferente da registrada no app. O app mantém a dele.</small>`:''}
-<select data-k="${k}" aria-label="Condomínio do arquivo"><option value="">${m.cid?'Não importar':'Escolha o condomínio...'}</option>${opts.map(c=>`<option value="${esc(c.id)}" ${c.id===m.cid?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></div>`).join('');
-  const ok=mx.filter(m=>m.cid).length;$('#lmxgo').disabled=!ok;$('#lmxgo').textContent='Importar '+ok+' arquivo(s)';
-}
-$('#lmxl').addEventListener('change',e=>{const k=e.target.dataset.k;if(k!=null){mx[k].cid=e.target.value;drawMx()}});
-$('#lmxgo').addEventListener('click',async()=>{
-  const b=$('#lmxgo');b.disabled=true;let n=0;
-  try{for(const m of mx.filter(x=>x.cid)){const c=condos.find(x=>x.id===m.cid);if(!c)continue;b.textContent='Importando '+(++n)+'...';await importItens(c,defRef(c),m.itens)}
-    $('#lmx').close();await load();toast(n+' arquivo(s) importado(s). Identificadores atualizados.')}
-  catch(err){console.warn(err);toast(err.message||'Erro ao importar');b.disabled=false}
-});
-$('#lmxbtn').addEventListener('click',()=>$('#lmxf').click());
+
 
 // exportar no formato do sistema
 async function deliver(blob,name){
@@ -571,7 +541,6 @@ $('#llist').addEventListener('click',e=>{
   else if(k==='edit')openGrid(c);
   else if(k==='del')delMonth(c);
   else if(k==='lock')lockMonth(c);
-  else if(k==='imp'){impC=c;$('#limp').click()}
   else if(k==='xg')exportar(c,'gas');
   else if(k==='xa')exportar(c,'agua');
 });
