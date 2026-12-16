@@ -456,7 +456,8 @@ async function lerModelo(file){
   for(const [i,r] of rows.slice(1).entries()){
     const un=String(r[I.un]||'').trim();if(!un)continue;
     const tp=semAc(r[I.tp]).toUpperCase();const t=tp.includes('AGUA')?'agua':tp.includes('GAS')?'gas':null;if(!t)continue;
-    itens.push({i,un,bl:I.bl>=0?String(r[I.bl]||'').trim():'',t,id:I.id>=0?String(r[I.id]||'').trim():'',an:vv(r,'an'),at:vv(r,'at')});
+    const at0=vv(r,'at'); // no arquivo de leitura nova do sistema a "Leitura Atual" vem 0 = ainda não lida
+    itens.push({i,un,bl:I.bl>=0?String(r[I.bl]||'').trim():'',t,id:I.id>=0?String(r[I.id]||'').trim():'',an:vv(r,'an'),at:at0===0?null:at0});
   }
   const tipos=[...new Set(itens.map(x=>x.t))];
   return {name:file.name,itens,tipo:tipos.length===1?tipos[0]:'misto'};
