@@ -272,8 +272,9 @@ function renderLei(){
 <h2>${esc(c.nome)}<small>${aps.length?aps.length+' unidades':'Sem unidades: importe o modelo do seu sistema'}</small></h2>
 <div class="ref"><label for="r-${esc(c.id)}">Mês</label><input type="month" id="r-${esc(c.id)}" value="${ref}" data-ref="1"><span class="muted">${ok} de ${aps.length} lidas</span></div>
 <div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
-<div class="act"><button type="button" class="pri" data-l="reg" ${aps.length?'':'disabled'}>Registrar leitura</button><button type="button" data-l="edit" ${has?'':'disabled'}>Editar leitura</button><button type="button" class="danger" data-l="del" ${has?'':'disabled'}>Excluir</button></div>
-<div class="act2"><button type="button" data-l="imp">Importar modelo</button><button type="button" data-l="xg" ${aps.length?'':'disabled'}>Exportar gás</button><button type="button" data-l="xa" ${aps.length?'':'disabled'}>Exportar água</button></div>
+<div class="act"><button type="button" class="pri" data-l="reg" ${aps.length?'':'disabled'}>Registrar leitura</button><button type="button" data-l="edit" ${has?'':'disabled'}>Editar leitura</button></div>
+<div class="act2"><button type="button" data-l="imp">Importar leitura anterior</button><button type="button" class="danger" data-l="del" ${has?'':'disabled'}>Excluir</button></div>
+<div class="act2"><button type="button" data-l="xg" ${aps.length?'':'disabled'}>Exportar gás</button><button type="button" data-l="xa" ${aps.length?'':'disabled'}>Exportar água</button></div>
 </article>`}).join('');
 }
 
@@ -411,7 +412,7 @@ $('#lufrm').addEventListener('submit',async e=>{
 function delMonth(c){
   const ref=defRef(c),rows=leits.filter(l=>l.condominio_id===c.id&&l.referencia===ref);
   $('#askt').textContent='Excluir leitura de '+refName(ref)+'?';
-  $('#askp').textContent='Todas as '+rows.length+' leituras de '+c.nome+' neste mês serão apagadas para começar de novo.';
+  $('#askp').textContent='As '+rows.length+' leituras de '+c.nome+' em '+refName(ref)+' serão apagadas para começar de novo. A leitura de '+refName(prevRef(ref))+' continua como está.';
   const d=$('#ask');d.returnValue='';d.showModal();
   d.onclose=async()=>{if(d.returnValue==='y'){for(const r of rows)await S.save('leituras',{...r,deleted:true,gas:null,agua:null,foto_gas:null,foto_agua:null});await load();toast('Leitura excluída')}};
 }
@@ -426,7 +427,7 @@ $('#limp').addEventListener('change',async e=>{
       const rows=await XL.readFile(file);
       const hd=rows[0].map(x=>String(x).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''));
       const ix=k=>hd.findIndex(x=>x.startsWith(k));
-      const I={id:ix('identificador'),un:ix('unidade'),bl:ix('bloco'),tp:ix('tipo'),an:ix('leitura anterior')};
+      const I={id:ix('identificador'),un:ix('unidade'),bl:ix('bloco'),tp:ix('tipo'),an:ix('leitura anterior'),at:ix('leitura atual')};
       if(I.un<0||I.tp<0)throw new Error(file.name+': colunas Unidade e Tipo não encontradas.');
       for(const [i,r] of rows.slice(1).entries()){
         const un=String(r[I.un]||'').trim();if(!un)continue;
@@ -439,16 +440,20 @@ $('#limp').addEventListener('change',async e=>{
         if(I.id>=0)upd['id_'+t]=String(r[I.id]||'').trim()||null;
         delete upd._local;
         a=await S.save('apartamentos',upd);aptos=aptos.filter(x=>x.id!==id).concat(a);u.add(id);
-        const an=I.an>=0?num(String(r[I.an]).replace(',','.')):null;
-        if(an!=null&&!isNaN(an)){
-          const lid=await detId(id+'|'+ref);
-          const l=leits.find(x=>x.id===lid)||{id:lid,condominio_id:c.id,apartamento_id:id,referencia:ref,data:today()};
-          if(l[t+'_anterior']!==an){const nl={...l,[t+'_anterior']:an,deleted:false};delete nl._local;await S.save('leituras',nl);leits=leits.filter(x=>x.id!==lid).concat(nl)}
+        // grava como leitura (já feita) do mês anterior ao selecionado:
+        // usa a "Leitura Atual" do arquivo; se estiver vazia, a "Leitura Anterior"
+        const vv=k=>{if(I[k]<0)return null;const x=String(r[I[k]]??'').trim().replace(',','.');return x===''||isNaN(Number(x))?null:Number(x)};
+        const an=vv('an'),at=vv('at'),val=at??an;
+        if(val!=null){
+          const pr=prevRef(ref),lid=await detId(id+'|'+pr);
+          const l=leits.find(x=>x.id===lid)||{id:lid,condominio_id:c.id,apartamento_id:id,referencia:pr,data:today()};
+          const nl={...l,[t]:val,[t+'_anterior']:at!=null?an:(l[t+'_anterior']??null),obs:'importado',deleted:false};delete nl._local;
+          await S.save('leituras',nl);leits=leits.filter(x=>x.id!==lid).concat(nl);
         }
         n++;
       }
     }
-    await load();toast(u.size+' unidades importadas ('+n+' medidores)');
+    await load();toast(u.size+' unidades: leitura de '+refName(prevRef(ref))+' importada como anterior');
   }catch(err){console.warn(err);toast(err.message||'Não foi possível ler o arquivo')}
 });
 
