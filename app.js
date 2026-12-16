@@ -492,8 +492,9 @@ function exportar(c,t){
   const rows=[['Identificador','Unidade','Bloco','Tipo','Leitura Anterior','Leitura Atual']];let falt=0;
   for(const a of aps){const l=leitOf(a.id,ref);const at=l&&l[t]!=null?num(l[t]):null;if(at==null)falt++;
     rows.push([a['id_'+t]||'',a.unidade,a.bloco||'',t==='gas'?'GÁS':'ÁGUA',anterior(a,ref,t)??'',at??''])}
-  const base='Consumos por Unidade '+(t==='gas'?'Gas':'Agua')+' - '+c.nome.replace(/[\\/:*?"<>|]/g,'')+' - '+ref;
-  const go=()=>{t==='gas'?deliver(new Blob([XL.toCSV(rows)],{type:'text/csv'}),base+'.csv'):deliver(XL.toXLSX(rows,[0,4,5]),base+'.xlsx')};
+  const mes=MESES[+ref.slice(5,7)-1].toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const base='Consumos por Unidade '+(t==='gas'?'GAS':'AGUA')+' '+mes+' '+ref.slice(0,4)+' - '+c.nome.replace(/[\\/:*?"<>|]/g,'');
+  const go=()=>deliver(new Blob([XL.toCSV(rows)],{type:'text/csv'}),base+'.csv');
   if(!falt)return go();
   $('#askt').textContent='Exportar mesmo assim?';$('#askok').textContent='Exportar';$('#askp').textContent=falt+' unidade(s) ainda sem leitura de '+(t==='gas'?'gás':'água')+'. Elas sairão com a leitura atual em branco.';
   const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});d.onclose=()=>{if(d.returnValue==='y')go()};

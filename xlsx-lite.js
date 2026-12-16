@@ -19,7 +19,7 @@
     return rows.filter(r => r.some(x => x !== ''));
   }
   function toCSV(rows) {
-    return rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n') + '\r\n';
+    return rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n'); // igual ao modelo do sistema: CRLF, sem quebra no final
   }
 
   // ---------- ZIP ----------
