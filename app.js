@@ -4,7 +4,7 @@ const FIELDS = [['cnpj','CNPJ'],['endereco','Endereço'],['cidade','Cidade / UF'
 const CARD = ['cnpj','endereco','cidade','cep','obs'];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let condos = [], manuts = [], editing = null;
+let condos = [], manuts = [], aptos = [], leits = [], editing = null;
 
 function maskCnpj(v){const d=v.replace(/\D/g,'').slice(0,14);return d.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1/$2').replace(/(\d{4})(\d)/,'$1-$2')}
 function maskCep(v){const d=v.replace(/\D/g,'').slice(0,8);return d.length>5?d.slice(0,5)+'-'+d.slice(5):d}
@@ -20,7 +20,7 @@ function ficha(c){
   return l.join('\n');
 }
 
-async function load(){ condos = await S.all('condominios'); manuts = await S.all('manutencoes'); render(); renderMan(); }
+async function load(){ condos = await S.all('condominios'); manuts = await S.all('manutencoes'); aptos = await S.all('apartamentos'); leits = await S.all('leituras'); render(); renderMan(); renderLei(); }
 
 function render(){
   const q=$('#q').value.trim().toLowerCase();
@@ -88,7 +88,7 @@ let tab=localStorage.getItem('ms.tab')||'cad';
 function showTab(t){
   tab=t;localStorage.setItem('ms.tab',t);
   for(const b of document.querySelectorAll('nav .tab'))b.classList.toggle('on',b.dataset.tab===t);
-  $('#cadv').hidden=t!=='cad';$('#manv').hidden=t!=='man';
+  $('#cadv').hidden=t!=='cad';$('#manv').hidden=t!=='man';$('#leiv').hidden=t!=='lei';
 }
 for(const b of document.querySelectorAll('nav .tab'))b.addEventListener('click',()=>showTab(b.dataset.tab));
 showTab(tab);
@@ -212,6 +212,202 @@ $('#mlist').addEventListener('click',e=>{
   if(b.dataset.m)openMan(c,b.dataset.m);
   else if(b.dataset.r){const r=manuts.find(x=>x.id===b.dataset.r);if(r)viewMan(r)}
   else if(b.dataset.all){openHist.has(c.id)?openHist.delete(c.id):openHist.add(c.id);renderMan()}
+});
+
+
+// ---------- Leituras de gás e água ----------
+const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const curRef=()=>today().slice(0,7);
+const refName=r=>MESES[+r.slice(5,7)-1]+'/'+r.slice(0,4);
+const prevRef=r=>{let[y,m]=r.split('-').map(Number);m--;if(!m){m=12;y--}return y+'-'+String(m).padStart(2,'0')};
+const lref={}; // mês escolhido em cada card
+async function detId(s){
+  const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-'+(8|parseInt(h[16],16)&3).toString(16)+h.slice(17,20)+'-'+h.slice(20,32);
+}
+const num=v=>v==null||v===''?null:Number(v);
+const ordA=(a,b)=>(a.ordem??1e9)-(b.ordem??1e9)||String(a.bloco||'').localeCompare(String(b.bloco||''))||String(a.unidade).localeCompare(String(b.unidade),'pt-BR',{numeric:true});
+const aptsOf=cid=>aptos.filter(a=>a.condominio_id===cid).sort(ordA);
+const aptName=a=>(a.bloco?'Bl. '+a.bloco+' · ':'')+a.unidade;
+const leitOf=(aid,ref)=>leits.find(l=>l.apartamento_id===aid&&l.referencia===ref);
+function anterior(a,ref,tipo){
+  const l=leitOf(a.id,ref);if(l&&l[tipo+'_anterior']!=null)return num(l[tipo+'_anterior']);
+  const p=leitOf(a.id,prevRef(ref));return p&&p[tipo]!=null?num(p[tipo]):null;
+}
+function uStatus(a,ref){
+  const l=leitOf(a.id,ref);if(!l)return'';
+  const need=meters(a);
+  const done=need.filter(t=>l[t]!=null&&l['foto_'+t]);
+  return done.length===need.length?'ok':(l.gas!=null||l.agua!=null)?'pa':'';
+}
+const meters=a=>{const m=[];if(a.id_gas||!a.id_agua)m.push('gas');if(a.id_agua||!a.id_gas)m.push('agua');return m};
+
+function renderLei(){
+  const list=condos.filter(c=>c.leitura).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  if(!list.length){$('#llist').innerHTML='<div class="empty">Nenhum condomínio marcado para Leituras.</div>';return}
+  $('#llist').innerHTML=list.map(c=>{
+    const ref=lref[c.id]||curRef(),aps=aptsOf(c.id);
+    const ok=aps.filter(a=>uStatus(a,ref)==='ok').length,has=aps.some(a=>leitOf(a.id,ref));
+    return `<article class="c lc" data-id="${esc(c.id)}">
+<h2>${esc(c.nome)}<small>${aps.length?aps.length+' unidades':'Sem unidades: importe o modelo do seu sistema'}</small></h2>
+<div class="ref"><label for="r-${esc(c.id)}">Mês</label><input type="month" id="r-${esc(c.id)}" value="${ref}" data-ref="1"><span class="muted">${ok} de ${aps.length} lidas</span></div>
+<div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
+<div class="act"><button type="button" class="pri" data-l="reg" ${aps.length?'':'disabled'}>Registrar leitura</button><button type="button" data-l="edit" ${has?'':'disabled'}>Editar leitura</button><button type="button" class="danger" data-l="del" ${has?'':'disabled'}>Excluir</button></div>
+<div class="act2"><button type="button" data-l="imp">Importar modelo</button><button type="button" data-l="xg" ${aps.length?'':'disabled'}>Exportar gás</button><button type="button" data-l="xa" ${aps.length?'':'disabled'}>Exportar água</button></div>
+</article>`}).join('');
+}
+
+// lista de unidades
+let lcur=null;
+function openGrid(c){
+  lcur={c,ref:lref[c.id]||curRef()};
+  $('#lgt').textContent='Leitura de '+refName(lcur.ref);$('#lgs').textContent=c.nome;$('#lgq').value='';
+  drawGrid();$('#lgrid').showModal();
+}
+function drawGrid(){
+  const q=$('#lgq').value.trim().toLowerCase();
+  const aps=aptsOf(lcur.c.id).filter(a=>!q||aptName(a).toLowerCase().includes(q));
+  $('#lgl').innerHTML=aps.map(a=>{const s=uStatus(a,lcur.ref);return `<button type="button" class="ub ${s}" data-a="${esc(a.id)}">${esc(aptName(a))}<small>${s==='ok'?'Lida':s==='pa'?'Incompleta':'Pendente'}</small></button>`}).join('')||'<p class="muted">Nenhuma unidade.</p>';
+}
+$('#lgq').addEventListener('input',drawGrid);
+$('#lgl').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=aptos.find(x=>x.id===b.dataset.a);if(a)openUnit(a)});
+
+// leitura de uma unidade
+let lu=null;
+function openUnit(a){
+  const l=leitOf(a.id,lcur.ref)||{};
+  lu={a,l,pend:{},fotos:{gas:l.foto_gas||null,agua:l.foto_agua||null},urls:[]};
+  $('#lut').textContent='Unidade '+aptName(a);$('#lus').textContent=lcur.c.nome+' · '+refName(lcur.ref);$('#luerr').textContent='';
+  $('#lum').innerHTML=meters(a).map(t=>{const an=anterior(a,lcur.ref,t);return `<div class="mt" data-t="${t}">
+<h4>${t==='gas'?'Gás':'Água'}<span class="an">Anterior: ${an??'—'}</span></h4>
+<label>Leitura atual<input name="${t}" inputmode="decimal" autocomplete="off" value="${l[t]??''}"></label>
+<div class="cs" data-cs="${t}"></div>
+<div class="ph"><img alt="" data-img="${t}" hidden><button type="button" data-f="${t}">Foto do medidor</button></div>
+</div>`}).join('');
+  for(const t of meters(a)){showPh(t);calc(t)}
+  $('#lunext').hidden=!nextApt(a);
+  $('#lgrid').open&&$('#lgrid').close();$('#lu').showModal();
+}
+function showPh(t){
+  const img=$(`#lum img[data-img="${t}"]`);if(!img)return;
+  if(lu.pend[t]){img.src=lu.pend[t].url;img.hidden=false}
+  else if(lu.fotos[t]){S.fileUrl(lu.fotos[t]).then(u=>{if(u){img.src=u;img.hidden=false}})}
+  else img.hidden=true;
+  $(`#lum [data-f="${t}"]`).textContent=lu.pend[t]||lu.fotos[t]?'Tirar outra foto':'Foto do medidor';
+}
+function calc(t){
+  const el=$(`#lum [data-cs="${t}"]`),v=$('#lufrm')[t].value.trim().replace(',','.'),an=anterior(lu.a,lcur.ref,t);
+  if(v===''||an==null){el.textContent='';return}
+  const c=Number(v)-an;el.textContent='Consumo: '+(isNaN(c)?'—':c.toLocaleString('pt-BR'));el.classList.toggle('neg',c<0);
+}
+$('#lum').addEventListener('input',e=>{if(e.target.name)calc(e.target.name)});
+let lft='';
+$('#lum').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){lft=b.dataset.f;$('#lfile').click()}});
+$('#lfile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||!lu)return;
+  const blob=await compress(f);if(lu.pend[lft])URL.revokeObjectURL(lu.pend[lft].url);
+  lu.pend[lft]={blob,url:URL.createObjectURL(blob)};showPh(lft);
+});
+function nextApt(a){const aps=aptsOf(lcur.c.id);const i=aps.findIndex(x=>x.id===a.id);return aps.slice(i+1).find(x=>uStatus(x,lcur.ref)!=='ok')}
+function closeUnit(){for(const t in lu.pend)URL.revokeObjectURL(lu.pend[t].url);$('#lu').close()}
+$('#lucancel').addEventListener('click',()=>{closeUnit();drawGrid();$('#lgrid').showModal()});
+$('#lufrm').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,go=e.submitter&&e.submitter.value==='n';
+  const a=lu.a,rec={...lu.l};delete rec._local;
+  if(!rec.id)rec.id=await detId(a.id+'|'+lcur.ref);
+  Object.assign(rec,{condominio_id:a.condominio_id,apartamento_id:a.id,referencia:lcur.ref,deleted:false});
+  if(!rec.data)rec.data=today();
+  for(const t of meters(a)){
+    const raw=f[t].value.trim().replace(',','.');
+    const v=raw===''?null:Number(raw);
+    if(v!=null&&isNaN(v)){$('#luerr').textContent='Leitura de '+(t==='gas'?'gás':'água')+' inválida.';return}
+    const hasPh=!!(lu.pend[t]||lu.fotos[t]);
+    if(v!=null&&!hasPh){$('#luerr').textContent='Tire a foto do medidor de '+(t==='gas'?'gás':'água')+'.';return}
+    if(v==null&&hasPh){$('#luerr').textContent='Informe a leitura de '+(t==='gas'?'gás':'água')+'.';return}
+    rec[t]=v;
+    const an=anterior(a,lcur.ref,t);if(rec[t+'_anterior']==null&&an!=null)rec[t+'_anterior']=an;
+    if(lu.pend[t])rec['foto_'+t]=await S.putFile('leituras/'+lcur.ref+'/'+a.id,lu.pend[t].blob);
+  }
+  await S.save('leituras',rec);
+  leits=await S.all('leituras');
+  const nx=go&&nextApt(a);closeUnit();renderLei();
+  if(nx)openUnit(nx);else{drawGrid();$('#lgrid').showModal();toast(navigator.onLine?'Leitura salva':'Salva no aparelho. Envio quando tiver internet')}
+});
+
+// excluir leitura do mês
+function delMonth(c){
+  const ref=lref[c.id]||curRef(),rows=leits.filter(l=>l.condominio_id===c.id&&l.referencia===ref);
+  $('#askt').textContent='Excluir leitura de '+refName(ref)+'?';
+  $('#askp').textContent='Todas as '+rows.length+' leituras de '+c.nome+' neste mês serão apagadas para começar de novo.';
+  const d=$('#ask');d.returnValue='';d.showModal();
+  d.onclose=async()=>{if(d.returnValue==='y'){for(const r of rows)await S.save('leituras',{...r,deleted:true,gas:null,agua:null,foto_gas:null,foto_agua:null});await load();toast('Leitura excluída')}};
+}
+
+// importar modelo do sistema (CSV ou XLSX: Identificador, Unidade, Bloco, Tipo, Leitura Anterior, Leitura Atual)
+let impC=null;
+$('#limp').addEventListener('change',async e=>{
+  const files=[...e.target.files];e.target.value='';if(!files.length||!impC)return;
+  const c=impC,ref=lref[c.id]||curRef();let n=0,u=new Set();
+  try{
+    for(const file of files){
+      const rows=await XL.readFile(file);
+      const hd=rows[0].map(x=>String(x).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''));
+      const ix=k=>hd.findIndex(x=>x.startsWith(k));
+      const I={id:ix('identificador'),un:ix('unidade'),bl:ix('bloco'),tp:ix('tipo'),an:ix('leitura anterior')};
+      if(I.un<0||I.tp<0)throw new Error(file.name+': colunas Unidade e Tipo não encontradas.');
+      for(const [i,r] of rows.slice(1).entries()){
+        const un=String(r[I.un]||'').trim();if(!un)continue;
+        const bl=I.bl>=0?String(r[I.bl]||'').trim():'';
+        const tp=String(r[I.tp]||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+        const t=tp.includes('AGUA')?'agua':tp.includes('GAS')?'gas':null;if(!t)continue;
+        const id=await detId(c.id+'|'+bl+'|'+un);
+        let a=aptos.find(x=>x.id===id);
+        const upd={...(a||{id,condominio_id:c.id,unidade:un,bloco:bl||null}),ordem:a&&a.ordem!=null?Math.min(a.ordem,i):i,deleted:false};
+        if(I.id>=0)upd['id_'+t]=String(r[I.id]||'').trim()||null;
+        delete upd._local;
+        a=await S.save('apartamentos',upd);aptos=aptos.filter(x=>x.id!==id).concat(a);u.add(id);
+        const an=I.an>=0?num(String(r[I.an]).replace(',','.')):null;
+        if(an!=null&&!isNaN(an)){
+          const lid=await detId(id+'|'+ref);
+          const l=leits.find(x=>x.id===lid)||{id:lid,condominio_id:c.id,apartamento_id:id,referencia:ref,data:today()};
+          if(l[t+'_anterior']!==an){const nl={...l,[t+'_anterior']:an,deleted:false};delete nl._local;await S.save('leituras',nl);leits=leits.filter(x=>x.id!==lid).concat(nl)}
+        }
+        n++;
+      }
+    }
+    await load();toast(u.size+' unidades importadas ('+n+' medidores)');
+  }catch(err){console.warn(err);toast(err.message||'Não foi possível ler o arquivo')}
+});
+
+// exportar no formato do sistema
+async function deliver(blob,name){
+  const file=new File([blob],name,{type:blob.type});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+function exportar(c,t){
+  const ref=lref[c.id]||curRef(),aps=aptsOf(c.id).filter(a=>meters(a).includes(t));
+  const rows=[['Identificador','Unidade','Bloco','Tipo','Leitura Anterior','Leitura Atual']];let falt=0;
+  for(const a of aps){const l=leitOf(a.id,ref);const at=l&&l[t]!=null?num(l[t]):null;if(at==null)falt++;
+    rows.push([a['id_'+t]||'',a.unidade,a.bloco||'',t==='gas'?'GÁS':'ÁGUA',anterior(a,ref,t)??'',at??''])}
+  const base='Consumos por Unidade '+(t==='gas'?'Gas':'Agua')+' - '+c.nome.replace(/[\\/:*?"<>|]/g,'')+' - '+ref;
+  const go=()=>{t==='gas'?deliver(new Blob([XL.toCSV(rows)],{type:'text/csv'}),base+'.csv'):deliver(XL.toXLSX(rows,[0,4,5]),base+'.xlsx')};
+  if(!falt)return go();
+  $('#askt').textContent='Exportar mesmo assim?';$('#askp').textContent=falt+' unidade(s) ainda sem leitura de '+(t==='gas'?'gás':'água')+'. Elas sairão com a leitura atual em branco.';
+  const d=$('#ask');d.returnValue='';d.showModal();d.onclose=()=>{if(d.returnValue==='y')go()};
+}
+
+$('#llist').addEventListener('change',e=>{if(e.target.dataset.ref){const c=e.target.closest('.c');if(e.target.value)lref[c.dataset.id]=e.target.value;renderLei()}});
+$('#llist').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-l]');if(!b)return;
+  const c=condos.find(x=>x.id===b.closest('.c').dataset.id);if(!c)return;
+  const k=b.dataset.l;
+  if(k==='reg'){lcur={c,ref:lref[c.id]||curRef()};const aps=aptsOf(c.id);const nx=aps.find(a=>uStatus(a,lcur.ref)!=='ok');nx?openUnit(nx):openGrid(c)}
+  else if(k==='edit')openGrid(c);
+  else if(k==='del')delMonth(c);
+  else if(k==='imp'){impC=c;$('#limp').click()}
+  else if(k==='xg')exportar(c,'gas');
+  else if(k==='xa')exportar(c,'agua');
 });
 
 // Status de sincronização no topo

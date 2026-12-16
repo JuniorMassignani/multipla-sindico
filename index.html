@@ -20,7 +20,7 @@
 <button type="button" id="logout" class="ghost">Sair</button>
 </div>
 </div>
-<nav aria-label="Seções" id="nav" hidden><button type="button" class="tab on" data-tab="cad">Cadastros</button><button type="button" class="tab" data-tab="man">Manutenções</button><span class="off" title="Próximo passo">Leituras</span><span class="off" title="Próximo passo">Relatório do mês</span><button type="button" id="teamb" class="ghost" hidden>Equipe</button></nav>
+<nav aria-label="Seções" id="nav" hidden><button type="button" class="tab on" data-tab="cad">Cadastros</button><button type="button" class="tab" data-tab="man">Manutenções</button><button type="button" class="tab" data-tab="lei">Leituras</button><span class="off" title="Próximo passo">Relatório do mês</span><button type="button" id="teamb" class="ghost" hidden>Equipe</button></nav>
 </div></header>
 
 <section id="login" class="login" hidden>
@@ -60,6 +60,10 @@
 <main><div class="wrap" id="mlist"></div>
 <div class="foot">Para um condomínio aparecer aqui, marque "Mostrar na aba Manutenções" no Editar dele.</div></main>
 </div>
+<div id="leiv" hidden>
+<main><div class="wrap" id="llist"></div>
+<div class="foot">Para um condomínio aparecer aqui, marque "Mostrar na aba Leituras" no Editar dele.</div></main>
+</div>
 </section>
 
 <dialog id="dlg"><form id="frm" novalidate>
@@ -85,6 +89,7 @@
 </div>
 <label>Administradora<input name="administradora" autocomplete="off"></label>
 <label class="chk"><input type="checkbox" name="manutencao"> Mostrar na aba Manutenções</label>
+<label class="chk"><input type="checkbox" name="leitura"> Mostrar na aba Leituras</label>
 <label>Observações<textarea name="obs" placeholder="Banco, conta, horários, códigos de acesso..."></textarea></label>
 <div class="err" id="ferr"></div>
 <div class="row"><button type="button" id="del" class="danger" hidden>Excluir condomínio</button><span class="sp"></span><button type="button" id="cancel">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
@@ -122,10 +127,27 @@
 <dialog id="mview"><form method="dialog" id="mvbody"></form></dialog>
 <input type="file" id="mfile" accept="image/*" capture="environment" hidden>
 
+<dialog id="lgrid"><form method="dialog" class="pad">
+<h3 id="lgt">Leitura</h3><p class="muted" id="lgs"></p>
+<input type="search" id="lgq" placeholder="Buscar unidade" aria-label="Buscar unidade">
+<div id="lgl" class="ugrid"></div>
+<div class="row"><button value="x">Fechar</button></div>
+</form></dialog>
+
+<dialog id="lu"><form id="lufrm" novalidate>
+<h3 id="lut">Unidade</h3><p class="muted" id="lus"></p>
+<div id="lum"></div>
+<div class="err" id="luerr"></div>
+<div class="row"><button type="button" id="lucancel">Cancelar</button><button type="submit" value="s">Salvar</button><button class="pri" type="submit" value="n" id="lunext">Salvar e próxima</button></div>
+</form></dialog>
+<input type="file" id="lfile" accept="image/*" capture="environment" hidden>
+<input type="file" id="limp" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="vendor/supabase-2.120.1.js"></script>
 <script src="config.js"></script>
 <script src="store.js"></script>
+<script src="xlsx-lite.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
