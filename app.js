@@ -275,7 +275,7 @@ function renderLei(){
 ${fz?`<p class="fz">Leitura de ${refName(ref)} finalizada em ${dBR(fz.slice(0,10))}. Para mudar algo, toque no cadeado.</p>`:''}
 <div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
 <div class="act"><button type="button" class="pri" data-l="reg" ${aps.length&&!fz?'':'disabled'}>Registrar leitura</button><button type="button" data-l="edit" ${has&&!fz?'':'disabled'}>Editar leitura</button></div>
-<div class="act2"><button type="button" data-l="imp" ${dis} title="Traz do arquivo do sistema os Identificadores do mês (obrigatórios no arquivo exportado)">Importar identificadores</button><button type="button" class="danger" data-l="del" ${has&&!fz?'':'disabled'}>Excluir</button></div>
+<div class="act2"><button type="button" data-l="imp" ${dis} title="Usado na primeira leitura do condomínio: traz a leitura base e os identificadores do sistema">Importar leitura anterior</button><button type="button" class="danger" data-l="del" ${has&&!fz?'':'disabled'}>Excluir</button></div>
 <div class="act2"><button type="button" data-l="xg" ${aps.length?'':'disabled'}>Exportar gás</button><button type="button" data-l="xa" ${aps.length?'':'disabled'}>Exportar água</button></div>
 </article>`}).join('');
 }
@@ -479,7 +479,7 @@ $('#limp').addEventListener('change',async e=>{
         n++;
       }
     }
-    await load();toast('Identificadores atualizados em '+u.size+' unidades');
+    await load();toast(u.size+' unidades importadas (leituras já registradas no app não são alteradas)');
   }catch(err){console.warn(err);toast(err.message||'Não foi possível ler o arquivo')}
 });
 
