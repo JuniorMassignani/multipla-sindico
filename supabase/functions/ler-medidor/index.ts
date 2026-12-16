@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
           schema: {
             type: "object",
             properties: {
-              leitura: { type: ["integer", "null"], description: "metros cúbicos inteiros (só os dígitos pretos), ou null se não der para ler" },
+              leitura: { type: ["integer", "null"], description: "somente os dígitos pretos do contador, como inteiro, ou null se não der para ler" },
               confianca: { type: "string", enum: ["alta", "media", "baixa"] },
               obs: { type: "string", description: "frase curta em português se houver dúvida; vazio se não" },
             },
@@ -54,8 +54,9 @@ Deno.serve(async (req) => {
           {
             type: "text",
             text: `Foto do medidor de ${nome} de um apartamento, tirada pelo síndico para a leitura mensal. ` +
-              `Leia o número do contador em metros cúbicos: só os dígitos inteiros (normalmente pretos/brancos), ` +
-              `sem as casas decimais (normalmente vermelhas ou depois da vírgula), sem zeros à esquerda. ` +
+              `REGRA: registre SOMENTE os dígitos PRETOS do contador (fundo preto ou número preto). ` +
+              `Ignore todos os dígitos vermelhos e de qualquer outra cor, os ponteiros e os mostradores pequenos. ` +
+              `Devolva os dígitos pretos como número inteiro, sem zeros à esquerda. ` +
               `Se um rolete estiver entre dois números, use o menor. ` +
               (anterior != null ? `A leitura do mês passado foi ${anterior}; a atual costuma ser igual ou um pouco maior, mas leia o que está na foto. ` : "") +
               `Se a foto não mostrar um medidor legível, devolva leitura null e explique em obs.`,

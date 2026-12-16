@@ -303,7 +303,7 @@ function openUnit(a){
 <h4>${t==='gas'?'Gás':'Água'}</h4>
 <div class="ult"><div class="uv"><small>Última leitura · ${refName(pr)}</small><b>${an!=null?an.toLocaleString('pt-BR'):'—'}</b></div>${pl['foto_'+t]?`<a class="pf" data-pf="${esc(pl['foto_'+t])}" target="_blank" rel="noopener"><img alt="Foto de ${refName(pr)}" data-pimg="${esc(pl['foto_'+t])}"><small>Foto de ${MESES[+pr.slice(5,7)-1].slice(0,3).toLowerCase()}</small></a>`:''}</div>
 <div class="ph"><img alt="" data-img="${t}" hidden><button type="button" class="pri" data-f="${t}">Foto do medidor</button></div>
-<label>Leitura atual<input name="${t}" inputmode="decimal" autocomplete="off" value="${l[t]??''}"></label>
+<label>Leitura atual <small class="muted">(só os números pretos)</small><input name="${t}" inputmode="decimal" autocomplete="off" value="${l[t]??''}"></label>
 <div class="cs" data-cs="${t}"></div>
 <p class="ocr" data-ocr="${t}">${l['ler_'+t]?'Foto salva. O número será lido quando tiver internet.':l['conf_'+t]?(l[t]!=null?'Número lido pela foto. Confira antes de salvar.':'Não consegui ler a foto. Digite o número.'):''}</p>
 </div>`}).join('');
