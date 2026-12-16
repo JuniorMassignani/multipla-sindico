@@ -151,3 +151,5 @@ h3[tabindex]:focus{outline:none}
 .lidl{display:grid;gap:6px;max-height:60vh;overflow:auto}
 .lidl label{display:grid;grid-template-columns:1fr 140px;align-items:center;gap:10px;margin:0}
 .lidl input{margin:0}
+#lilkt{flex:1 1 200px;font-size:14px;background:#dff3e6;color:#0d3d1e;border-radius:10px;padding:8px 12px}
+.linit button:disabled{opacity:.4}

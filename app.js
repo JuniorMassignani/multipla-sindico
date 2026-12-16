@@ -487,11 +487,26 @@ async function importItens(c,ref,itens){
 // leitura inicial (no Editar do condomínio): escolhe medidor e mês, importa o arquivo ou digita
 let impC=null,limRef=null,limT='gas';
 const tNome=t=>t==='gas'?'gás':'água';
-function drawLim(){$('#lim b').textContent=refName(limRef);for(const b of $('#litp').children)b.classList.toggle('on',b.dataset.lt===limT)}
+const iniLk=(c,t)=>c&&(c.leituras_fechadas||{})['inicial_'+t];
+function drawLim(){
+  const k=iniLk(editing,limT);if(k&&k.ref)limRef=k.ref;
+  $('#lim b').textContent=refName(limRef);for(const b of $('#litp').children)b.classList.toggle('on',b.dataset.lt===limT);
+  for(const el of [...$('#lim').querySelectorAll('button'),$('#linitb'),$('#linitd')])el.disabled=!!k;
+  $('#lilk').hidden=!k;if(k)$('#lilkt').textContent='🔒 Leitura inicial de '+tNome(limT)+' cadastrada ('+refName(limRef)+') e bloqueada.';
+}
+// grava no condomínio em edição e mantém o formulário atualizado (o Salvar usa "editing")
+async function patchCondo(patch){const nc={...editing,...patch};delete nc._local;await S.save('condominios',nc);editing=nc;condos=condos.map(x=>x.id===nc.id?nc:x);return nc}
+async function trancaIni(t,ref){const lf={...(editing.leituras_fechadas||{}),['inicial_'+t]:{ref,em:new Date().toISOString()}};const p={leituras_fechadas:lf};if(!editing.leitura){p.leitura=true;$('#frm').leitura.checked=true}await patchCondo(p);drawLim()}
+$('#lilkb').addEventListener('click',()=>{
+  if(!editing)return;const t=limT;
+  $('#askt').textContent='⚠️ Leitura inicial já cadastrada';$('#askok').textContent='Desbloquear';
+  $('#askp').textContent='A leitura inicial de '+tNome(t)+' deste condomínio já foi cadastrada e é a base do consumo do mês seguinte. Só desbloqueie se precisar corrigir. Desbloquear mesmo assim?';
+  const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});
+  d.onclose=async()=>{if(d.returnValue!=='y'||!editing)return;const lf={...(editing.leituras_fechadas||{})};delete lf['inicial_'+t];await patchCondo({leituras_fechadas:lf});drawLim();toast('Leitura inicial de '+tNome(t)+' desbloqueada')};
+});
 $('#litp').addEventListener('click',e=>{const b=e.target.closest('[data-lt]');if(b){limT=b.dataset.lt;drawLim()}});
 $('#lim').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;limRef=+b.dataset.mv>0?nextRef(limRef):prevRef(limRef);drawLim()});
-async function habLeitura(c){if(!c.leitura){const nc={...c,leitura:true};delete nc._local;await S.save('condominios',nc);$('#frm').leitura.checked=true}}
-$('#linitb').addEventListener('click',()=>{if(!editing)return;impC=editing;$('#limp').click()});
+$('#linitb').addEventListener('click',()=>{if(!editing||iniLk(editing,limT))return;impC=editing;$('#limp').click()});
 $('#limp').addEventListener('change',async e=>{
   const file=e.target.files[0];e.target.value='';if(!file||!impC)return;
   const c=impC,t=limT,ref=nextRef(limRef);
@@ -499,12 +514,12 @@ $('#limp').addEventListener('change',async e=>{
     const m=await lerModelo(file),it=m.itens.filter(x=>x.t===t);
     if(!it.length)throw new Error('Este arquivo não tem leituras de '+tNome(t)+'. Confira o medidor escolhido.');
     const n=await importItens(c,ref,it);
-    await habLeitura(c);await load();toast('Leitura inicial de '+tNome(t)+' ('+refName(limRef)+') cadastrada: '+n+' unidades');
+    await trancaIni(t,limRef);await load();toast('Leitura inicial de '+tNome(t)+' ('+refName(limRef)+') cadastrada e bloqueada: '+n+' unidades');
   }catch(err){console.warn(err);toast(err.message||'Não foi possível ler o arquivo')}
 });
 let lid=null;
 $('#linitd').addEventListener('click',()=>{
-  if(!editing)return;const c=editing,t=limT,ref=limRef,aps=aptsOf(c.id).filter(a=>!a.deleted);
+  if(!editing||iniLk(editing,limT))return;const c=editing,t=limT,ref=limRef,aps=aptsOf(c.id).filter(a=>!a.deleted);
   if(!aps.length){toast('Nenhuma unidade cadastrada neste condomínio. Importe o arquivo primeiro.');return}
   lid={c,t,ref,aps};
   $('#lidt').textContent='Leitura inicial de '+tNome(t);$('#lids').textContent=c.nome+' · '+refName(ref);$('#liderr').textContent='';
@@ -526,7 +541,7 @@ $('#lidok').addEventListener('click',async()=>{
       const nl={...l,[t]:v,deleted:false};delete nl._local;
       await S.save('leituras',nl);leits=leits.filter(x=>x.id!==id).concat(nl);if(v!=null)n++;
     }
-    await habLeitura(c);$('#lid').close();await load();toast('Leitura inicial de '+tNome(t)+' ('+refName(ref)+') salva');
+    $('#lid').close();if(n)await trancaIni(t,ref);await load();toast('Leitura inicial de '+tNome(t)+' ('+refName(ref)+') salva'+(n?' e bloqueada':''));
   }catch(err){console.warn(err);$('#liderr').textContent=err.message||'Não foi possível salvar'}
 });
 
