@@ -488,15 +488,24 @@ async function deliver(blob,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 function exportar(c,t){
+  // layout de importação do sistema: separado por ";", sem aspas, decimal com vírgula.
+  // Identificador e Leitura Atual são obrigatórios: unidade sem eles fica fora do arquivo.
   const ref=defRef(c),aps=aptsOf(c.id).filter(a=>meters(a).includes(t));
-  const rows=[['Identificador','Unidade','Bloco','Tipo','Leitura Anterior','Leitura Atual']];let falt=0;
-  for(const a of aps){const l=leitOf(a.id,ref);const at=l&&l[t]!=null?num(l[t]):null;if(at==null)falt++;
-    rows.push([a['id_'+t]||'',a.unidade,a.bloco||'',t==='gas'?'GÁS':'ÁGUA',anterior(a,ref,t)??'',at??''])}
+  const dec=v=>v==null||v===''?'':String(v).replace('.',',');
+  const cel=v=>String(v??'').replace(/[;\r\n]/g,' ');
+  const linhas=['Identificador;Unidade;Bloco;Tipo;Leitura Anterior;Leitura Atual'];const semLeit=[],semId=[];
+  for(const a of aps){const l=leitOf(a.id,ref);const at=l&&l[t]!=null?num(l[t]):null;const id=String(a['id_'+t]||'').replace(/\D/g,'');
+    if(at==null){semLeit.push(a.unidade);continue}
+    if(!id){semId.push(a.unidade);continue}
+    linhas.push([id,cel(a.unidade),cel(a.bloco),t==='gas'?'GÁS':'ÁGUA',dec(anterior(a,ref,t)),dec(at)].join(';'))}
   const mes=MESES[+ref.slice(5,7)-1].toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   const base='Consumos por Unidade '+(t==='gas'?'GAS':'AGUA')+' '+mes+' '+ref.slice(0,4)+' - '+c.nome.replace(/[\\/:*?"<>|]/g,'');
-  const go=()=>deliver(new Blob([XL.toCSV(rows)],{type:'text/csv'}),base+'.csv');
-  if(!falt)return go();
-  $('#askt').textContent='Exportar mesmo assim?';$('#askok').textContent='Exportar';$('#askp').textContent=falt+' unidade(s) ainda sem leitura de '+(t==='gas'?'gás':'água')+'. Elas sairão com a leitura atual em branco.';
+  const go=()=>deliver(new Blob([linhas.join('\r\n')],{type:'text/csv'}),base+'.csv');
+  if(!semLeit.length&&!semId.length)return go();
+  if(linhas.length===1){toast('Nenhuma unidade com leitura de '+(t==='gas'?'gás':'água')+' e identificador neste mês.');return}
+  $('#askt').textContent='Exportar mesmo assim?';$('#askok').textContent='Exportar';
+  $('#askp').textContent=[semLeit.length?semLeit.length+' unidade(s) sem leitura de '+(t==='gas'?'gás':'água')+' ficarão fora do arquivo ('+semLeit.slice(0,8).join(', ')+(semLeit.length>8?'...':'')+').':'',
+    semId.length?semId.length+' unidade(s) sem Identificador ficarão fora ('+semId.slice(0,8).join(', ')+'). Importe o modelo do mês para trazer os identificadores.':''].filter(Boolean).join(' ');
   const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});d.onclose=()=>{if(d.returnValue==='y')go()};
 }
 
