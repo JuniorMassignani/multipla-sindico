@@ -133,7 +133,7 @@ $('#lf').addEventListener('submit',async e=>{
   if(signup){
     if(password!==f.pass2.value){err.textContent='As senhas não conferem.';return}
     const{data,error}=await S.sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
-    if(error){err.textContent=/registered/i.test(error.message)?'Este e-mail já tem conta. Use "Já tenho conta".':error.message;return}
+    if(error){err.textContent=/registered/i.test(error.message)?'Este e-mail já tem conta. Use "Já tenho conta".':/rate limit/i.test(error.message)?'Muitos cadastros em pouco tempo. Tente de novo daqui a alguns minutos.':/password/i.test(error.message)?'Senha fraca. Use pelo menos 6 caracteres.':/invalid/i.test(error.message)?'E-mail inválido.':error.message;return}
     if(!data.session){setMode(false);err.textContent='Conta criada. Abra o e-mail de confirmação que enviamos e depois entre aqui.'}
     f.pass.value=f.pass2.value='';return;
   }
