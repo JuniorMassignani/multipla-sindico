@@ -539,28 +539,20 @@ async function deliver(blob,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 // texto em Windows-1252 (ANSI), como o Excel em português salva o "CSV separado por ;"
-function ansi(txt){const b=new Uint8Array(txt.length);for(let i=0;i<txt.length;i++){const c=txt.charCodeAt(i);b[i]=c<256?c:63}return b}
 function exportar(c,t){
-  // layout de importação do AlmahCondos (.txt separado por ";"):
-  // Identificador;Unidade;Bloco;Tipo;Leitura Anterior;Leitura Atual — sem aspas, decimal com vírgula.
-  // Identificador e Leitura Atual são obrigatórios: unidade sem eles fica fora do arquivo.
-  const ref=defRef(c),aps=aptsOf(c.id).filter(a=>meters(a).includes(t));
-  const dec=v=>v==null||v===''?'':String(v).replace('.',',');
-  const cel=v=>String(v??'').replace(/[;\r\n"]/g,' ').trim();
-  const linhas=['Identificador;Unidade;Bloco;Tipo;Leitura Anterior;Leitura Atual'];const semLeit=[],semId=[];
-  for(const a of aps){const l=leitOf(a.id,ref);const at=l&&l[t]!=null?num(l[t]):null;const id=String(a['id_'+t]||'').replace(/\D/g,'');
-    if(at==null){semLeit.push(a.unidade);continue}
-    if(!id){semId.push(a.unidade);continue}
-    linhas.push([id,cel(a.unidade),cel(a.bloco),t==='gas'?'GÁS':'ÁGUA',dec(anterior(a,ref,t)),dec(at)].join(';'))}
-  const mes=MESES[+ref.slice(5,7)-1].toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  const base='Consumos por Unidade '+(t==='gas'?'GAS':'AGUA')+' '+mes+' '+ref.slice(0,4)+' - '+c.nome.replace(/[\\/:*?"<>|]/g,'');
-  const go=()=>deliver(new Blob([ansi(linhas.join('\r\n')+'\r\n')],{type:'text/plain'}),base+'.txt');
-  if(!semLeit.length&&!semId.length)return go();
-  if(linhas.length===1){toast('Nenhuma unidade com leitura de '+(t==='gas'?'gás':'água')+' e identificador neste mês.');return}
-  $('#askt').textContent='Exportar mesmo assim?';$('#askok').textContent='Exportar';
-  $('#askp').textContent=[semLeit.length?semLeit.length+' unidade(s) sem leitura de '+(t==='gas'?'gás':'água')+' ficarão fora do arquivo ('+semLeit.slice(0,8).join(', ')+(semLeit.length>8?'...':'')+').':'',
-    semId.length?semId.length+' unidade(s) sem Identificador ficarão fora ('+semId.slice(0,8).join(', ')+'). Importe os arquivos do mês para trazer os identificadores.':''].filter(Boolean).join(' ');
-  const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});d.onclose=()=>{if(d.returnValue==='y')go()};
+  // planilha Excel simples (uma linha por unidade) para o Claude Code ler e lançar no AlmahCondos
+  const ref=defRef(c),aps=aptsOf(c.id).filter(a=>meters(a).includes(t)),tipo=t==='gas'?'GÁS':'ÁGUA';
+  const rows=[['Condomínio','Mês','Tipo','Bloco','Unidade','Identificador','Leitura Anterior','Leitura Atual','Consumo','Data da Leitura','Situação']];
+  let lidas=0;
+  for(const a of aps){const l=leitOf(a.id,ref)||{};const at=l[t]!=null?num(l[t]):null,an=anterior(a,ref,t);
+    if(at!=null)lidas++;
+    rows.push([c.nome,ref,tipo,a.bloco||'',a.unidade,a['id_'+t]||'',an??'',at??'',at!=null&&an!=null?at-an:'',at!=null&&l.data?l.data.split('-').reverse().join('/'):'',
+      at==null?'Sem leitura':l['conf_'+t]?'Conferir (lida pela foto)':'OK'])}
+  if(!lidas){toast('Nenhuma unidade com leitura de '+tNome(t)+' em '+refName(ref)+'.');return}
+  const mes=MESES[+ref.slice(5,7)-1].toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const base='Leituras '+(t==='gas'?'GAS':'AGUA')+' '+mes+' '+ref.slice(0,4)+' - '+c.nome.replace(/[\\/:*?"<>|]/g,'');
+  deliver(new Blob([XL.toXLSX(rows,[6,7,8])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),base+'.xlsx');
+  if(lidas<aps.length)toast((aps.length-lidas)+' unidade(s) ainda sem leitura de '+tNome(t)+' (marcadas na planilha).');
 }
 
 $('#llist').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;const id=b.closest('.c').dataset.id,c=condos.find(x=>x.id===id);const r=defRef(c);lref[id]=+b.dataset.mv>0?nextRef(r):prevRef(r);renderLei()});
