@@ -119,7 +119,7 @@ ${regs.length>5?`<div class="more"><button type="button" data-all="1">${all?'Mos
 let mcur=null,mfotos=[],mpend=[],metapa='';
 function fotosUI(){
   const tipo=$('#mfrm').tipo.value;
-  $('#mfotos').innerHTML=ETAPAS[tipo].map(([k,t])=>`<div class="fg" data-e="${k}"><h4>${t}<button type="button" data-add="${k}">+ Foto</button></h4><div class="th">${
+  $('#mfotos').innerHTML=ETAPAS[tipo].map(([k,t])=>`<div class="fg" data-e="${k}"><h4>${t}<button type="button" data-add="${k}">Foto</button></h4><div class="th">${
     mfotos.filter(f=>f.etapa===k).map(f=>`<figure data-p="${esc(f.path)}"><img alt="" data-src="${esc(f.path)}"><button type="button" aria-label="Remover foto" data-rm="${esc(f.path)}">×</button></figure>`).join('')+
     mpend.filter(f=>f.etapa===k).map(f=>`<figure><img alt="" src="${f.url}"><button type="button" aria-label="Remover foto" data-rmp="${f.key}">×</button></figure>`).join('')
   }</div></div>`).join('');
@@ -139,7 +139,6 @@ function openMan(cond,tipo,rec){
   $('#lmat').hidden=aq;$('#lqtd').hidden=!aq;$('#mstat').hidden=aq;
   f.data.value=today();
   if(rec)for(const k of ['data','status','titulo','prestador','descricao','materiais','quantidade'])f[k].value=rec[k]||'';
-  f.valor.value=rec&&rec.valor!=null?String(rec.valor).replace('.',','):'';
   mfotos=rec?[...(rec.fotos||[])]:[];for(const p of mpend)URL.revokeObjectURL(p.url);mpend=[];
   $('#mdel').hidden=!rec;
   fotosUI();$('#mdlg').showModal();
@@ -160,8 +159,12 @@ $('#mfotos').addEventListener('click',e=>{
   else if(b.dataset.rmp){const p=mpend.find(x=>x.key===b.dataset.rmp);if(p)URL.revokeObjectURL(p.url);mpend=mpend.filter(x=>x.key!==b.dataset.rmp);fotosUI()}
 });
 $('#mfile').addEventListener('change',async e=>{
-  const files=[...e.target.files];e.target.value='';
-  for(const f of files){const blob=await compress(f);mpend.push({etapa:metapa,blob,url:URL.createObjectURL(blob),key:Math.random().toString(36).slice(2)})}
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  // uma foto por etapa: a nova substitui a anterior
+  mfotos=mfotos.filter(f=>f.etapa!==metapa);
+  for(const p of mpend.filter(x=>x.etapa===metapa))URL.revokeObjectURL(p.url);
+  mpend=mpend.filter(x=>x.etapa!==metapa);
+  const blob=await compress(file);mpend.push({etapa:metapa,blob,url:URL.createObjectURL(blob),key:Math.random().toString(36).slice(2)});
   fotosUI();
 });
 $('#mcancel').addEventListener('click',()=>$('#mdlg').close());
@@ -169,8 +172,6 @@ $('#mfrm').addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target;
   const titulo=f.titulo.value.trim();
   if(!titulo){$('#merr').textContent=f.tipo.value==='aquisicao'?'Informe o item adquirido.':'Informe o serviço.';f.titulo.focus();return}
-  let valor=f.valor.value.trim().replace(/\./g,'').replace(',','.');valor=valor===''?null:Number(valor);
-  if(valor!=null&&isNaN(valor)){$('#merr').textContent='Valor inválido.';f.valor.focus();return}
   const base=mcur.rec?{...mcur.rec}:{id:S.uuid(),condominio_id:mcur.cond.id};
   const id=base.id;
   const novas=[];
@@ -178,7 +179,7 @@ $('#mfrm').addEventListener('submit',async e=>{
   const aq=f.tipo.value==='aquisicao';
   const rec={...base,id,tipo:f.tipo.value,data:f.data.value||today(),titulo,
     status:aq?'feita':f.status.value,prestador:f.prestador.value.trim()||null,descricao:f.descricao.value.trim()||null,
-    materiais:aq?null:(f.materiais.value.trim()||null),quantidade:aq?(f.quantidade.value.trim()||null):null,valor,fotos:[...mfotos,...novas]};
+    materiais:aq?null:(f.materiais.value.trim()||null),quantidade:aq?(f.quantidade.value.trim()||null):null,fotos:[...mfotos,...novas]};
   delete rec._local;
   await S.save('manutencoes',rec);
   for(const p of mpend)URL.revokeObjectURL(p.url);mpend=[];
@@ -195,7 +196,7 @@ $('#mdel').addEventListener('click',()=>{
 function viewMan(r){
   const c=condos.find(x=>x.id===r.condominio_id)||{nome:''};
   const aq=r.tipo==='aquisicao';
-  const rows=[['Data',fdate(r.data)],[aq?'Item':'Serviço',r.titulo],!aq&&['Situação',r.status==='a_fazer'?'A fazer':'Feita'],[aq?'Fornecedor':'Prestador',r.prestador],['Descrição',r.descricao],!aq&&['Materiais',r.materiais],aq&&['Quantidade',r.quantidade],['Valor',money(r.valor)]].filter(x=>x&&x[1]);
+  const rows=[['Data',fdate(r.data)],[aq?'Item':'Serviço',r.titulo],!aq&&['Situação',r.status==='a_fazer'?'A fazer':'Feita'],[aq?'Fornecedor':'Prestador',r.prestador],['Descrição',r.descricao],!aq&&['Materiais',r.materiais],aq&&['Quantidade',r.quantidade]].filter(x=>x&&x[1]);
   const grupos=ETAPAS[r.tipo||'manutencao'].map(([k,t])=>{const fs=(r.fotos||[]).filter(f=>f.etapa===k);return fs.length?`<h4>${t}</h4><div class="big">${fs.map(f=>`<a target="_blank" rel="noopener" data-src="${esc(f.path)}"><img alt="${t}" data-src="${esc(f.path)}"></a>`).join('')}</div>`:''}).join('');
   $('#mvbody').innerHTML=`<div class="vw" style="display:grid;gap:12px"><h3>${aq?'Aquisição':'Manutenção'}</h3><p class="muted">${esc(c.nome)}</p>
 <dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${grupos||'<p class="muted">Sem fotos.</p>'}

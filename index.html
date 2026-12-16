@@ -113,17 +113,14 @@
 <label><span id="lpre">Prestador</span><input name="prestador" autocomplete="off" placeholder="Ex.: João eletricista"></label>
 <label>Descrição<textarea name="descricao" placeholder="O que foi feito, problema encontrado..."></textarea></label>
 <label id="lmat">Materiais usados<textarea name="materiais" placeholder="Um por linha. Ex.: 4 lâmpadas LED 9W"></textarea></label>
-<div class="two">
 <label id="lqtd">Quantidade<input name="quantidade" autocomplete="off"></label>
-<label>Valor (R$)<input name="valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
-</div>
 <div id="mfotos"></div>
 <div class="err" id="merr"></div>
 <div class="row"><button type="button" id="mdel" class="danger" hidden>Excluir</button><span class="sp"></span><button type="button" id="mcancel">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
 </form></dialog>
 
 <dialog id="mview"><form method="dialog" id="mvbody"></form></dialog>
-<input type="file" id="mfile" accept="image/*" multiple hidden>
+<input type="file" id="mfile" accept="image/*" capture="environment" hidden>
 
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="vendor/supabase-2.120.1.js"></script>
