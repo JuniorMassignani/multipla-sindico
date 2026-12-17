@@ -1,6 +1,6 @@
 {
 const S = window.Store;
-const FIELDS = [['cnpj','CNPJ'],['endereco','Endereço'],['cidade','Cidade / UF'],['cep','CEP'],['sindico_nome','Síndico'],['sindico_contato','Contato do síndico'],['zelador_nome','Zeladoria'],['zelador_contato','Contato da zeladoria'],['obs','Observações']];
+const FIELDS = [['cnpj','CNPJ'],['endereco','Endereço'],['cidade','Cidade / UF'],['cep','CEP'],['sindico_nome','Síndico'],['sindico_contato','Contato do síndico'],['sindico_email','E-mail do síndico'],['zelador_nome','Zeladoria'],['zelador_contato','Contato da zeladoria'],['obs','Observações']];
 const CARD = ['cnpj','endereco','cidade','cep','obs'];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
