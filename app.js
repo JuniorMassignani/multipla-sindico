@@ -44,8 +44,8 @@ function render(){
 ${FIELDS.filter(([k])=>c[k]&&CARD.includes(k)).map(([k,t])=>`<div class="f"><div><b>${t}</b>${esc(c[k]).replace(/\n/g,'<br>')}</div><button class="cp" type="button" data-cp="${k}" aria-label="Copiar ${t}">Copiar</button></div>`).join('')}
 <div class="act">
 <button type="button" data-a="all">Copiar ficha</button>
-<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(ficha(c))}">WhatsApp</a>
 <button type="button" data-a="edit">Editar</button>
+<a class="wa wac" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(ficha(c))}" aria-label="Enviar ficha pelo WhatsApp" title="Enviar ficha pelo WhatsApp"></a>
 </div></article>`).join('');
 }
 
