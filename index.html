@@ -82,6 +82,7 @@
 </div>
 <label>Endereço<input name="endereco" placeholder="Rua, número, bairro" autocomplete="off"></label>
 <label>Cidade / UF<input name="cidade" placeholder="Cidade - UF" autocomplete="off"></label>
+<button type="button" id="ubtn" class="ubtn">🏢 Unidades</button>
 <div class="two">
 <label>Nome do síndico<input name="sindico_nome" autocomplete="off"></label>
 <label>Contato do síndico<span class="wrow"><input name="sindico_contato" inputmode="tel" placeholder="(__) _____-____" autocomplete="off"><a class="wa" data-wa="sindico_contato" target="_blank" rel="noopener" aria-label="Abrir conversa no WhatsApp" title="Abrir no WhatsApp"></a></span></label>
@@ -131,6 +132,28 @@
 </fieldset>
 <div class="err" id="perr"></div>
 <div class="row"><span class="sp"></span><button type="button" id="pcancel">Cancelar</button><button class="pri" type="button" id="pok">Salvar</button></div>
+</form></dialog>
+
+<dialog id="udl"><form method="dialog" class="pad" novalidate>
+<h3 id="udt" tabindex="-1" autofocus>Unidades</h3><p class="muted" id="uds"></p>
+<label class="utot">Total de unidades do condomínio<input id="unum" type="number" min="0" inputmode="numeric"></label>
+<p class="muted" id="ucnt"></p>
+<div class="ugr" id="ugr"></div>
+<fieldset class="linit"><legend>Adicionar unidades</legend>
+<p class="muted">Pode digitar várias de uma vez: 101, 102 ou faixas como 101-104, 201-204.</p>
+<div class="uadd"><label>Bloco<input id="uabl" autocomplete="off" placeholder="(opcional)"></label><label>Unidade(s)<input id="uaun" autocomplete="off" placeholder="101-104, 201-204"></label><button type="button" class="pri" id="uaok">Adicionar</button></div>
+</fieldset>
+<div class="err" id="uerr"></div>
+<div class="row"><span class="sp"></span><button value="n">Fechar</button></div>
+</form></dialog>
+
+<dialog id="uap"><form id="uapf" method="dialog" class="pad" novalidate>
+<h3 id="uapt" tabindex="-1" autofocus>Unidade</h3><p class="muted" id="uaps"></p>
+<label>Proprietário atual<input name="proprietario" autocomplete="off"></label>
+<label>Contato<span class="wrow"><input name="prop_contato" inputmode="tel" placeholder="(__) _____-____" autocomplete="off"><a class="wa" id="uapwa" target="_blank" rel="noopener" aria-label="Abrir conversa no WhatsApp" title="Abrir no WhatsApp"></a></span></label>
+<label>E-mail<input name="prop_email" type="email" inputmode="email" placeholder="nome@exemplo.com" autocomplete="off"></label>
+<div class="err" id="uaperr"></div>
+<div class="row"><button type="button" class="danger" id="uapdel">Excluir unidade</button><span class="sp"></span><button type="button" id="uapc">Cancelar</button><button type="button" class="pri" id="uapok">Salvar</button></div>
 </form></dialog>
 
 <dialog id="mdlg"><form id="mfrm" novalidate>

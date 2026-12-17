@@ -64,6 +64,7 @@ function openForm(c){
   for(const n of ['sindico_contato','zelador_contato'])f[n].value=maskTel(f[n].value);drawWa();
   medForm();
   $('#del').hidden=!c;
+  $('#ubtn').hidden=!c;if(c)drawUbtn();
   $('#linit').hidden=!c;if(c){limRef=prevRef(curRef());limT=cMed(c)[0];try{drawLim()}catch(e){}}
   $('#dlg').showModal();
 }
@@ -569,6 +570,52 @@ $('#lidok').addEventListener('click',async()=>{
 });
 
 
+
+// Unidades do condomínio (Editar > Unidades): total, lista em mini botões e dados do proprietário
+function drawUbtn(){const n=aptsOf(editing.id).length,t=editing.num_unidades;$('#ubtn').textContent='🏢 Unidades: '+(t??n)}
+$('#ubtn').addEventListener('click',()=>{if(!editing)return;$('#uerr').textContent='';$('#uaun').value='';$('#uabl').value='';$('#unum').value=editing.num_unidades??'';drawUnid();$('#udl').showModal()});
+function drawUnid(){
+  const c=editing,aps=aptsOf(c.id),t=c.num_unidades;
+  $('#uds').textContent=c.nome;
+  $('#ucnt').textContent=aps.length?(aps.length+' cadastrada(s)'+(t!=null&&t!==aps.length?' de '+t:'')+'. Toque numa unidade para ver o proprietário.'):'Nenhuma unidade cadastrada ainda. Adicione abaixo.';
+  $('#ugr').innerHTML=aps.map(a=>`<button type="button" data-u="${esc(a.id)}" class="${a.proprietario?'tem':''}" title="${esc(a.proprietario||'')}">${esc((a.bloco?a.bloco+'-':'')+a.unidade)}</button>`).join('');
+  drawUbtn();
+}
+$('#unum').addEventListener('change',async()=>{if(!editing)return;const v=$('#unum').value.trim();const n=v===''?null:Math.max(0,parseInt(v,10)||0);await patchCondo({num_unidades:n});drawUnid()});
+function faixas(txt){const out=[];for(const p of txt.split(/[,;\s]+/).filter(Boolean)){const m=p.match(/^(\d+)-(\d+)$/);
+  if(m){const a=+m[1],b=+m[2];if(b<a||b-a>500)throw new Error('Faixa inválida: '+p);for(let i=a;i<=b;i++)out.push(String(i).padStart(m[1].length,'0'))}else out.push(p)}return out}
+$('#uaok').addEventListener('click',async()=>{
+  if(!editing)return;const c=editing,bl=$('#uabl').value.trim();let lista;
+  try{lista=faixas($('#uaun').value.trim())}catch(e){$('#uerr').textContent=e.message;return}
+  if(!lista.length){$('#uerr').textContent='Digite o número da unidade.';return}
+  let n=0,ord=aptsOf(c.id).reduce((m,a)=>Math.max(m,a.ordem??-1),-1);
+  for(const un of lista){
+    if(aptos.some(a=>a.condominio_id===c.id&&nKey(a.bloco,a.unidade)===nKey(bl,un)))continue;
+    const id=await detId(c.id+'|'+bl+'|'+un);const a={id,condominio_id:c.id,bloco:bl||null,unidade:un,ordem:++ord,deleted:false};
+    await S.save('apartamentos',a);aptos=aptos.filter(x=>x.id!==id).concat(a);n++;
+  }
+  $('#uerr').textContent='';$('#uaun').value='';drawUnid();toast(n?n+' unidade(s) adicionada(s)':'Essas unidades já existem');
+});
+let uapA=null;
+$('#ugr').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;const a=aptos.find(x=>x.id===b.dataset.u);if(!a)return;uapA=a;
+  const f=$('#uapf');$('#uapt').textContent='Unidade '+aptName(a);$('#uaps').textContent=editing.nome;$('#uaperr').textContent='';
+  f.proprietario.value=a.proprietario||'';f.prop_contato.value=maskTel(a.prop_contato||'');f.prop_email.value=a.prop_email||'';uapWa();
+  $('#uapdel').hidden=leits.some(l=>l.apartamento_id===a.id);$('#uap').showModal()});
+function uapWa(){const u=waLink($('#uapf').prop_contato.value),el=$('#uapwa');el.classList.toggle('off',!u);if(u)el.href=u;else el.removeAttribute('href')}
+$('#uapf').prop_contato.addEventListener('input',e=>{if(!(e.inputType||'').startsWith('delete'))e.target.value=maskTel(e.target.value);uapWa()});
+$('#uapc').addEventListener('click',()=>$('#uap').close());
+$('#uapok').addEventListener('click',async()=>{
+  if(!uapA)return;const f=$('#uapf'),em=f.prop_email.value.trim();
+  if(em&&!/^\S+@\S+\.\S+$/.test(em)){$('#uaperr').textContent='E-mail inválido.';return}
+  const a={...uapA,proprietario:f.proprietario.value.trim()||null,prop_contato:f.prop_contato.value.trim()||null,prop_email:em||null};delete a._local;
+  await S.save('apartamentos',a);aptos=aptos.map(x=>x.id===a.id?a:x);$('#uap').close();drawUnid();toast('Unidade salva');
+});
+$('#uapdel').addEventListener('click',async()=>{
+  if(!uapA||leits.some(l=>l.apartamento_id===uapA.id))return;
+  const a=uapA;$('#askt').textContent='Excluir unidade?';$('#askp').textContent='A unidade '+aptName(a)+' será removida deste condomínio.';$('#askok').textContent='Excluir';
+  const d=$('#ask');d.returnValue='';d.showModal();
+  d.onclose=async()=>{if(d.returnValue!=='y')return;await S.remove('apartamentos',a.id);aptos=aptos.filter(x=>x.id!==a.id);$('#uap').close();drawUnid();toast('Unidade excluída')};
+});
 
 // exportar no formato do sistema
 async function deliver(blob,name){
