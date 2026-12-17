@@ -1,12 +1,17 @@
 {
 const S = window.Store;
-const FIELDS = [['cnpj','CNPJ'],['endereco','Endereço'],['cidade','Cidade / UF'],['cep','CEP'],['tel_portaria','Telefone portaria'],['email','E-mail'],['sindico_nome','Síndico'],['sindico_contato','Contato do síndico'],['zelador_nome','Zeladoria'],['zelador_contato','Contato da zeladoria'],['administradora','Administradora'],['obs','Observações']];
+const FIELDS = [['cnpj','CNPJ'],['endereco','Endereço'],['cidade','Cidade / UF'],['cep','CEP'],['sindico_nome','Síndico'],['sindico_contato','Contato do síndico'],['zelador_nome','Zeladoria'],['zelador_contato','Contato da zeladoria'],['obs','Observações']];
 const CARD = ['cnpj','endereco','cidade','cep','obs'];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let condos = [], manuts = [], aptos = [], leits = [], editing = null;
 
 function maskCnpj(v){const d=v.replace(/\D/g,'').slice(0,14);return d.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1/$2').replace(/(\d{4})(\d)/,'$1-$2')}
+// telefone (__) _____-____ ; se tiver letras (ex.: e-mail antigo) não mexe
+function maskTel(v){if(/[a-z@]/i.test(v))return v;let d=v.replace(/\D/g,'');if(d.length>11&&d.startsWith('55'))d=d.slice(2);d=d.slice(0,11);
+  if(!d)return '';if(d.length<3)return '('+d;const r=d.slice(2);return '('+d.slice(0,2)+') '+(r.length>(d.length===11?5:4)?r.slice(0,d.length===11?5:4)+'-'+r.slice(d.length===11?5:4):r)}
+function waLink(v){const d=String(v||'').replace(/\D/g,'');return /[a-z@]/i.test(v||'')||d.length<10||d.length>11?'':'https://wa.me/55'+d}
+function drawWa(){for(const a of document.querySelectorAll('#frm .wa')){const u=waLink($('#frm')[a.dataset.wa].value);a.classList.toggle('off',!u);if(u)a.href=u;else a.removeAttribute('href')}}
 function maskCep(v){const d=v.replace(/\D/g,'').slice(0,8);return d.length>5?d.slice(0,5)+'-'+d.slice(5):d}
 function cnpjOk(v){
   const d=v.replace(/\D/g,'');if(d.length!==14||/^(\d)\1+$/.test(d))return false;
@@ -56,6 +61,7 @@ function openForm(c){
   editing=c||null;const f=$('#frm');f.reset();$('#ferr').textContent='';
   $('#dt').textContent=c?'Editar condomínio':'Novo condomínio';
   if(c)for(const el of f.elements)if(el.name){if(el.type==='checkbox')el.checked=/^leitura_/.test(el.name)?c[el.name]!==false:!!c[el.name];else el.value=c[el.name]||''}
+  for(const n of ['sindico_contato','zelador_contato'])f[n].value=maskTel(f[n].value);drawWa();
   medForm();
   $('#del').hidden=!c;
   $('#linit').hidden=!c;if(c){limRef=prevRef(curRef());limT=cMed(c)[0];try{drawLim()}catch(e){}}
@@ -70,6 +76,7 @@ function confirmDel(c){
 
 $('#frm').cnpj.addEventListener('input',e=>e.target.value=maskCnpj(e.target.value));
 $('#frm').cep.addEventListener('input',e=>e.target.value=maskCep(e.target.value));
+for(const n of ['sindico_contato','zelador_contato'])$('#frm')[n].addEventListener('input',e=>{const del=e.inputType&&e.inputType.startsWith('delete');if(!del)e.target.value=maskTel(e.target.value);drawWa()});
 $('#cancel').addEventListener('click',()=>$('#dlg').close());
 $('#del').addEventListener('click',()=>{const c=editing;if(!c)return;$('#dlg').close();confirmDel(c)});
 $('#frm').addEventListener('submit',async e=>{
