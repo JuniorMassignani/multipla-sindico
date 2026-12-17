@@ -572,20 +572,32 @@ $('#lidok').addEventListener('click',async()=>{
 
 
 // Unidades do condomínio (Editar > Unidades): total, lista em mini botões e dados do proprietário
-function drawUbtn(){const n=aptsOf(editing.id).length,t=editing.num_unidades;$('#ubtn').textContent='🏢 Unidades: '+(t??n)}
+function drawUbtn(){const n=aptsOf(editing.id).length,t=editing.num_unidades;$('#ubtn').textContent=(uLk(editing)?'🔒':'🏢')+' Unidades: '+(t??n)}
 $('#ubtn').addEventListener('click',()=>{if(!editing)return;$('#uerr').textContent='';$('#uaun').value='';$('#uabl').value='';$('#unum').value=editing.num_unidades??'';drawUnid();$('#udl').showModal()});
+const uLk=c=>c&&(c.leituras_fechadas||{}).unidades;
 function drawUnid(){
-  const c=editing,aps=aptsOf(c.id),t=c.num_unidades;
+  const c=editing,aps=aptsOf(c.id),t=c.num_unidades,lk=uLk(c);
+  $('#ulock').textContent=lk?'🔒 Travado':'🔓 Travar';$('#ulock').classList.toggle('on',!!lk);
+  $('#ulock').title=lk?'Cadastro de unidades travado. Toque para destravar':'Travar o cadastro de unidades';
+  $('#unum').disabled=!!lk;$('#uaddf').disabled=!!lk;
   $('#uds').textContent=c.nome;
   $('#ucnt').textContent=aps.length?(aps.length+' cadastrada(s)'+(t!=null&&t!==aps.length?' de '+t:'')+'. Toque numa unidade para ver o proprietário.'):'Nenhuma unidade cadastrada ainda. Adicione abaixo.';
   $('#ugr').innerHTML=aps.map(a=>`<button type="button" data-u="${esc(a.id)}" class="${a.proprietario?'tem':''}" title="${esc(a.proprietario||'')}">${esc((a.bloco?a.bloco+'-':'')+a.unidade)}</button>`).join('');
   drawUbtn();
 }
-$('#unum').addEventListener('change',async()=>{if(!editing)return;const v=$('#unum').value.trim();const n=v===''?null:Math.max(0,parseInt(v,10)||0);await patchCondo({num_unidades:n});drawUnid()});
+$('#ulock').addEventListener('click',()=>{
+  if(!editing)return;const lk=uLk(editing);
+  const set=async v=>{const lf={...(editing.leituras_fechadas||{})};if(v)lf.unidades=new Date().toISOString();else delete lf.unidades;await patchCondo({leituras_fechadas:lf});drawUnid();toast(v?'Cadastro de unidades travado':'Cadastro de unidades destravado')};
+  $('#askt').textContent=lk?'⚠️ Destravar unidades?':'Travar cadastro de unidades?';$('#askok').textContent=lk?'Destravar':'Travar';
+  $('#askp').textContent=lk?'O cadastro de unidades deste condomínio está travado. Só destrave se precisar incluir, excluir ou mudar o total de unidades.':'Depois de travado, não dá para adicionar, excluir unidades nem mudar o total. Os dados dos proprietários continuam editáveis.';
+  const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});
+  d.onclose=()=>{if(d.returnValue==='y')set(!lk)};
+});
+$('#unum').addEventListener('change',async()=>{if(!editing||uLk(editing))return;const v=$('#unum').value.trim();const n=v===''?null:Math.max(0,parseInt(v,10)||0);await patchCondo({num_unidades:n});drawUnid()});
 function faixas(txt){const out=[];for(const p of txt.split(/[,;\s]+/).filter(Boolean)){const m=p.match(/^(\d+)-(\d+)$/);
   if(m){const a=+m[1],b=+m[2];if(b<a||b-a>500)throw new Error('Faixa inválida: '+p);for(let i=a;i<=b;i++)out.push(String(i).padStart(m[1].length,'0'))}else out.push(p)}return out}
 $('#uaok').addEventListener('click',async()=>{
-  if(!editing)return;const c=editing,bl=$('#uabl').value.trim();let lista;
+  if(!editing||uLk(editing))return;const c=editing,bl=$('#uabl').value.trim();let lista;
   try{lista=faixas($('#uaun').value.trim())}catch(e){$('#uerr').textContent=e.message;return}
   if(!lista.length){$('#uerr').textContent='Digite o número da unidade.';return}
   let n=0,ord=aptsOf(c.id).reduce((m,a)=>Math.max(m,a.ordem??-1),-1);
@@ -600,7 +612,7 @@ let uapA=null;
 $('#ugr').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;const a=aptos.find(x=>x.id===b.dataset.u);if(!a)return;uapA=a;
   const f=$('#uapf');$('#uapt').textContent='Unidade '+aptName(a);$('#uaps').textContent=editing.nome;$('#uaperr').textContent='';
   f.proprietario.value=a.proprietario||'';f.prop_contato.value=maskTel(a.prop_contato||'');f.prop_email.value=a.prop_email||'';uapWa();
-  $('#uapdel').hidden=leits.some(l=>l.apartamento_id===a.id);$('#uap').showModal()});
+  $('#uapdel').hidden=!!uLk(editing)||leits.some(l=>l.apartamento_id===a.id);$('#uap').showModal()});
 function uapWa(){const u=waLink($('#uapf').prop_contato.value),el=$('#uapwa');el.classList.toggle('off',!u);if(u)el.href=u;else el.removeAttribute('href')}
 $('#uapf').prop_contato.addEventListener('input',e=>{if(!(e.inputType||'').startsWith('delete'))e.target.value=maskTel(e.target.value);uapWa()});
 $('#uapc').addEventListener('click',()=>$('#uap').close());
@@ -611,7 +623,7 @@ $('#uapok').addEventListener('click',async()=>{
   await S.save('apartamentos',a);aptos=aptos.map(x=>x.id===a.id?a:x);$('#uap').close();drawUnid();toast('Unidade salva');
 });
 $('#uapdel').addEventListener('click',async()=>{
-  if(!uapA||leits.some(l=>l.apartamento_id===uapA.id))return;
+  if(!uapA||uLk(editing)||leits.some(l=>l.apartamento_id===uapA.id))return;
   const a=uapA;$('#askt').textContent='Excluir unidade?';$('#askp').textContent='A unidade '+aptName(a)+' será removida deste condomínio.';$('#askok').textContent='Excluir';
   const d=$('#ask');d.returnValue='';d.showModal();
   d.onclose=async()=>{if(d.returnValue!=='y')return;await S.remove('apartamentos',a.id);aptos=aptos.filter(x=>x.id!==a.id);$('#uap').close();drawUnid();toast('Unidade excluída')};
