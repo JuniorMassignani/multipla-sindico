@@ -155,3 +155,9 @@ h3[tabindex]:focus{outline:none}
 .linit button:disabled{opacity:.4}
 .lmed{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding-left:34px;margin-top:-4px}
 .lmed span{font-size:14px;color:var(--muted,#666)}
+.pabas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.plist{display:grid;gap:4px;max-height:40vh;overflow:auto;border:1.5px solid var(--line);border-radius:10px;padding:6px 10px}
+.plist label.chk{font-weight:500;font-size:14px}
+.plist.off{opacity:.45;pointer-events:none}
+.ptodos{font-weight:700}
+#perm{max-width:560px}

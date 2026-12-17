@@ -20,7 +20,13 @@ function ficha(c){
   return l.join('\n');
 }
 
-async function load(){ condos = await S.all('condominios'); manuts = await S.all('manutencoes'); aptos = await S.all('apartamentos'); leits = await S.all('leituras'); render(); renderMan(); renderLei(); if(tab==='rel')renderRel(); }
+// permissões da pessoa (Equipe): abas visíveis e condomínios liberados (admin vê tudo)
+const ABAS=['cad','man','lei','rel'];
+const minhasAbas=()=>!me||me.admin||!me.abas||!me.abas.length?ABAS:ABAS.filter(t=>me.abas.includes(t));
+const condoOk=id=>!me||me.admin||!me.condos||me.condos.includes(id);
+function aplicaPerm(){const ab=minhasAbas();for(const b of document.querySelectorAll('nav .tab'))b.hidden=!ab.includes(b.dataset.tab);
+  if(!ab.includes(tab))showTab(ab[0]);$('#add').hidden=!!(me&&!me.admin&&me.condos)}
+async function load(){ condos = (await S.all('condominios')).filter(c=>condoOk(c.id)); manuts = (await S.all('manutencoes')).filter(r=>condoOk(r.condominio_id)); aptos = (await S.all('apartamentos')).filter(r=>condoOk(r.condominio_id)); leits = (await S.all('leituras')).filter(r=>condoOk(r.condominio_id)); render(); renderMan(); renderLei(); if(tab==='rel')renderRel(); }
 
 function render(){
   const q=$('#q').value.trim().toLowerCase();
@@ -766,16 +772,20 @@ function screen(n){for(const id of ['login','wait','app'])$('#'+id).hidden=id!==
 async function checkMe(session){
   const cached=JSON.parse(localStorage.getItem('ms.me')||'null');
   if(!navigator.onLine&&cached&&cached.id===session.user.id)return cached;
-  const{data,error}=await S.sb.from('equipe').select('aprovado,admin,nome').eq('user_id',session.user.id).maybeSingle();
+  const{data,error}=await S.sb.from('equipe').select('aprovado,admin,nome,abas,condos').eq('user_id',session.user.id).maybeSingle();
   if(error)return cached&&cached.id===session.user.id?cached:{id:session.user.id,aprovado:false};
-  const r={id:session.user.id,aprovado:!!(data&&data.aprovado),admin:!!(data&&data.admin),nome:(data&&data.nome)||session.user.email||''};
+  const r={id:session.user.id,aprovado:!!(data&&data.aprovado),admin:!!(data&&data.admin),nome:(data&&data.nome)||session.user.email||'',abas:(data&&data.abas)||null,condos:(data&&data.condos)||null};
   localStorage.setItem('ms.me',JSON.stringify(r));return r;
 }
 async function showApp(session){
   if(!session){screen('login');return}
   me=await checkMe(session);
   if(!me.aprovado){screen('wait');return}
-  screen('app');$('#teamb').hidden=!me.admin;
+  screen('app');$('#teamb').hidden=!me.admin;aplicaPerm();
+  // mudou a lista de condomínios liberados: baixa tudo de novo
+  const sig=JSON.stringify(me.admin?null:me.condos);
+  if(localStorage.getItem('ms.perm')!==sig&&navigator.onLine){localStorage.setItem('ms.perm',sig);await load();showSync();await S.resync();await load();return}
+  localStorage.setItem('ms.perm',sig);
   await load();showSync();S.sync();
 }
 $('#lf').addEventListener('submit',async e=>{
@@ -804,16 +814,49 @@ $('#wre').addEventListener('click',async()=>{const{data:{session}}=await S.sb.au
 S.sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'||ev==='INITIAL_SESSION')setTimeout(()=>showApp(session)) });
 
 // Equipe (só admin)
+const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',rel:'Relatórios'};
+let teamRows=[],pu=null,psel=new Set();
+const resumo=u=>u.admin?'Administrador: vê tudo':!u.aprovado?'Aguardando aprovação':
+  'Abas: '+(u.abas&&u.abas.length?ABAS.filter(t=>u.abas.includes(t)).map(t=>ABN[t]).join(', '):'todas')+' · Condomínios: '+(u.condos?u.condos.length:'todos');
 async function team(){
   const{data,error}=await S.sb.from('equipe').select('*').order('created_at');
   if(error){$('#tl').textContent='Não foi possível carregar (precisa de internet).';return}
-  $('#tl').innerHTML=data.map(u=>`<div class="tm" data-id="${esc(u.user_id)}"><span>${esc(u.email)}<em>${u.admin?'Administrador':u.aprovado?'Aprovado':'Aguardando aprovação'}</em></span>${u.user_id===me.id?'':`<button type="button" class="${u.aprovado?'':'pri'}" data-ap="${u.aprovado?0:1}">${u.aprovado?'Bloquear':'Aprovar'}</button>`}</div>`).join('');
+  teamRows=data;
+  $('#tl').innerHTML=data.map(u=>`<div class="tm" data-id="${esc(u.user_id)}"><span>${esc(u.nome&&u.nome!==u.email?u.nome+' · '+u.email:u.email)}<em>${esc(resumo(u))}</em></span>${u.user_id===me.id?'':`${u.aprovado&&!u.admin?'<button type="button" data-pm="1">Permissões</button>':''}<button type="button" class="${u.aprovado?'':'pri'}" data-ap="${u.aprovado?0:1}">${u.aprovado?'Bloquear':'Aprovar'}</button>`}</div>`).join('');
 }
 $('#teamb').addEventListener('click',async()=>{$('#tl').textContent='Carregando...';$('#team').showModal();team()});
 $('#tl').addEventListener('click',async e=>{
+  const p=e.target.closest('button[data-pm]');if(p){openPerm(teamRows.find(u=>u.user_id===p.closest('.tm').dataset.id));return}
   const b=e.target.closest('button[data-ap]');if(!b)return;
   const{error}=await S.sb.from('equipe').update({aprovado:b.dataset.ap==='1'}).eq('user_id',b.closest('.tm').dataset.id);
   if(error)toast('Não foi possível alterar');else team();
+});
+function openPerm(u){
+  if(!u)return;pu=u;const f=$('#pfrm');
+  $('#pe').textContent=u.nome&&u.nome!==u.email?u.nome+' · '+u.email:u.email;$('#perr').textContent='';$('#pq').value='';
+  for(const el of f.querySelectorAll('[name=aba]'))el.checked=!u.abas||!u.abas.length||u.abas.includes(el.value);
+  $('#ptodos').checked=!u.condos;psel=new Set(u.condos||[]);drawPerm();$('#perm').showModal();
+}
+function drawPerm(){
+  const q=semAc($('#pq').value).trim().toLowerCase(),todos=$('#ptodos').checked;
+  const all=[...condos].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  $('#plist').classList.toggle('off',todos);$('#pq').disabled=todos;
+  $('#plist').innerHTML=all.filter(c=>!q||semAc(c.nome).toLowerCase().includes(q)).map(c=>`<label class="chk"><input type="checkbox" data-c="${esc(c.id)}" ${todos||psel.has(c.id)?'checked':''}> ${esc(c.nome)}</label>`).join('')||'<p class="muted">Nada encontrado.</p>';
+  $('#pcount').textContent=todos?'Todos os '+all.length+' condomínios.':psel.size+' de '+all.length+' condomínios selecionados.';
+}
+$('#ptodos').addEventListener('change',()=>{if(!$('#ptodos').checked&&!psel.size)psel=new Set();drawPerm()});
+$('#pq').addEventListener('input',drawPerm);
+$('#plist').addEventListener('change',e=>{const i=e.target.closest('[data-c]');if(!i)return;if(i.checked)psel.add(i.dataset.c);else psel.delete(i.dataset.c);drawPerm()});
+$('#pcancel').addEventListener('click',()=>$('#perm').close());
+$('#pok').addEventListener('click',async()=>{
+  if(!pu)return;const ab=[...$('#pfrm').querySelectorAll('[name=aba]:checked')].map(x=>x.value);
+  if(!ab.length){$('#perr').textContent='Marque pelo menos uma aba.';return}
+  const todos=$('#ptodos').checked;
+  if(!todos&&!psel.size){$('#perr').textContent='Marque pelo menos um condomínio ou "Todos".';return}
+  const upd={abas:ab.length===ABAS.length?null:ab,condos:todos?null:[...psel]};
+  const{error}=await S.sb.from('equipe').update(upd).eq('user_id',pu.user_id);
+  if(error){$('#perr').textContent='Não foi possível salvar (precisa de internet).';return}
+  $('#perm').close();toast('Permissões salvas. Valem quando a pessoa abrir o app de novo.');team();
 });
 
 if('serviceWorker' in navigator&&location.protocol==='https:'){

@@ -122,6 +122,21 @@
 <div class="row"><button value="n">Fechar</button></div>
 </form></dialog>
 
+<dialog id="perm"><form id="pfrm" method="dialog" class="pad" novalidate>
+<h3 id="pt" tabindex="-1" autofocus>Permissões</h3><p class="muted" id="pe"></p>
+<fieldset class="linit"><legend>Abas que aparecem</legend>
+<div class="pabas"><label class="chk"><input type="checkbox" name="aba" value="cad"> Cadastros</label><label class="chk"><input type="checkbox" name="aba" value="man"> Manutenções</label><label class="chk"><input type="checkbox" name="aba" value="lei"> Leituras</label><label class="chk"><input type="checkbox" name="aba" value="rel"> Relatórios</label></div>
+</fieldset>
+<fieldset class="linit"><legend>Condomínios</legend>
+<label class="chk ptodos"><input type="checkbox" id="ptodos"> Todos (inclusive os que forem cadastrados depois)</label>
+<input id="pq" type="search" placeholder="Buscar condomínio" autocomplete="off">
+<div class="plist" id="plist"></div>
+<p class="muted" id="pcount"></p>
+</fieldset>
+<div class="err" id="perr"></div>
+<div class="row"><span class="sp"></span><button type="button" id="pcancel">Cancelar</button><button class="pri" type="button" id="pok">Salvar</button></div>
+</form></dialog>
+
 <dialog id="mdlg"><form id="mfrm" novalidate>
 <h3 id="mt" tabindex="-1" autofocus>Registrar manutenção</h3>
 <p class="muted" id="mc"></p>

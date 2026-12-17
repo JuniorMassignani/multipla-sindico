@@ -142,10 +142,22 @@
     await req(indexedDB.deleteDatabase('multipla-sindico'));
   }
 
+  // baixa tudo de novo (ex.: mudaram os condomínios que a pessoa pode ver); a fila de envio é mantida
+  async function resync() {
+    const waiting = new Set((await tx('outbox', 'readonly', s => req(s.getAll()))).map(o => o.id));
+    const keep = {};
+    for (const t of C.tables) keep[t] = (await tx(t, 'readonly', s => req(s.getAll()))).filter(r => waiting.has(r.id));
+    await tx([...C.tables, 'meta'], 'readwrite', (...st) => {
+      const mm = st.pop();
+      C.tables.forEach((t, i) => { st[i].clear(); for (const r of keep[t]) st[i].put(r); mm.delete('since:' + t); });
+    });
+    return sync();
+  }
+
   window.addEventListener('online', sync);
   window.addEventListener('offline', emit);
   setInterval(sync, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 
-  window.Store = { sb, uuid, all, get, save, remove, putFile, fileUrl, sync, status, on, pending, clearLocal };
+  window.Store = { sb, uuid, all, get, save, remove, putFile, fileUrl, sync, status, on, pending, clearLocal, resync };
 })();
