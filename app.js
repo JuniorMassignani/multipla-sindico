@@ -637,20 +637,30 @@ async function deliver(blob,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 // texto em Windows-1252 (ANSI), como o Excel em português salva o "CSV separado por ;"
-function exportar(c,t,ref){
+function planilha(c,t,ref){
   // planilha Excel simples (uma linha por unidade) para o Claude Code ler e lançar no AlmahCondos
-  ref=ref||defRef(c);const aps=aptsOf(c.id).filter(a=>meters(a).includes(t)),tipo=t==='gas'?'GÁS':'ÁGUA';
+  const aps=aptsOf(c.id).filter(a=>meters(a).includes(t)),tipo=t==='gas'?'GÁS':'ÁGUA';
   const rows=[['Condomínio','Mês','Tipo','Bloco','Unidade','Identificador','Leitura Anterior','Leitura Atual','Consumo','Data da Leitura','Situação']];
   let lidas=0;
   for(const a of aps){const l=leitOf(a.id,ref)||{};const at=l[t]!=null?num(l[t]):null,an=anterior(a,ref,t);
     if(at!=null)lidas++;
     rows.push([c.nome,ref,tipo,a.bloco||'',a.unidade,a['id_'+t]||'',an??'',at??'',at!=null&&an!=null?at-an:'',at!=null&&l.data?l.data.split('-').reverse().join('/'):'',
       at==null?'Sem leitura':l['conf_'+t]?'Conferir (lida pela foto)':'OK'])}
-  if(!lidas){toast('Nenhuma unidade com leitura de '+tNome(t)+' em '+refName(ref)+'.');return}
+  if(!lidas)return null;
   const mes=MESES[+ref.slice(5,7)-1].toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
   const base='Leituras '+(t==='gas'?'GAS':'AGUA')+' '+mes+' '+ref.slice(0,4)+' - '+c.nome.replace(/[\\/:*?"<>|]/g,'');
-  deliver(new Blob([XL.toXLSX(rows,[6,7,8])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),base+'.xlsx');
-  if(lidas<aps.length)toast((aps.length-lidas)+' unidade(s) ainda sem leitura de '+tNome(t)+' (marcadas na planilha).');
+  const type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  return{file:new File([XL.toXLSX(rows,[6,7,8])],base+'.xlsx',{type}),falta:aps.length-lidas,t};
+}
+// um botão só: baixa a planilha de cada medidor do condomínio (gás e/ou água) do mês escolhido
+async function exportar(c,ref){
+  const ps=cMed(c).map(t=>planilha(c,t,ref)).filter(Boolean);
+  if(!ps.length){toast('Nenhuma unidade com leitura em '+refName(ref)+'.');return}
+  const files=ps.map(p=>p.file);
+  try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:'Leituras '+refName(ref)});files.length=0}}catch(e){if(e.name==='AbortError')return}
+  files.forEach((f,k)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},k*400));
+  const fal=ps.filter(p=>p.falta).map(p=>p.falta+' sem leitura de '+tNome(p.t));
+  toast((ps.length>1?'2 planilhas':'1 planilha')+(fal.length?' · '+fal.join(', ')+' (marcadas na planilha)':''));
 }
 
 $('#llist').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;const id=b.closest('.c').dataset.id,c=condos.find(x=>x.id===id);const r=defRef(c);lref[id]=+b.dataset.mv>0?nextRef(r):prevRef(r);renderLei()});
@@ -687,7 +697,7 @@ function renderRel(){
       const aps=aptsOf(c.id),ok=aps.filter(a=>uStatus(a,rref)==='ok').length;
       return `<article class="c rc"><h2>${esc(c.nome)}<small>${ok} de ${aps.length} unidades lidas</small></h2>
 <div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
-<div class="act2">${cMed(c).map(t=>`<button type="button" data-rl="${t==='gas'?'xg':'xa'}" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Exportar ${tNome(t)}</button>`).join('')}</div>
+<div class="act2"><button type="button" data-rl="exp" data-c="${esc(c.id)}" ${aps.length&&fech(c,rref)?'':'disabled'}>Exportar ${cMed(c).length>1?'planilhas (gás e água)':'planilha ('+tNome(cMed(c)[0])+')'}</button>${aps.length&&!fech(c,rref)?'<span class="muted">Libera quando a leitura de '+refName(rref)+' for finalizada (cadeado na aba Leituras).</span>':''}</div>
 <div class="act"><button type="button" class="pri" data-rl="rel" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Gerar relatório</button><button type="button" data-rl="fot" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Fotos dos relógios</button></div></article>`}).join('')||(q?'<div class="empty">Nada encontrado para essa busca.</div>':'<div class="empty">Nenhum condomínio marcado para Leituras.</div>');
   }
   $('#rlist').innerHTML=html;
@@ -698,7 +708,7 @@ $('#rref').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if
 $('#rlist').addEventListener('click',async e=>{
   const b=e.target.closest('[data-rl]');if(!b||b.disabled)return;
   const c=condos.find(x=>x.id===b.dataset.c);if(!c)return;
-  if(b.dataset.rl==='xg'||b.dataset.rl==='xa'){exportar(c,b.dataset.rl==='xg'?'gas':'agua',rref);return}
+  if(b.dataset.rl==='exp'){exportar(c,rref);return}
   const t0=b.textContent;b.disabled=true;b.textContent='Gerando...';
   try{b.dataset.rl==='rel'?await pdfLeituras(c,rref):await pdfFotos(c,rref,(i,n)=>b.textContent='Fotos '+i+' de '+n)}
   catch(err){console.warn(err);toast(err.message||'Não foi possível gerar o PDF')}
