@@ -20,7 +20,7 @@
 <button type="button" id="logout" class="ghost">Sair</button>
 </div>
 </div>
-<nav aria-label="Seções" id="nav" hidden><button type="button" class="tab on" data-tab="cad">Cadastros</button><button type="button" class="tab" data-tab="man">Manutenções</button><button type="button" class="tab" data-tab="lei">Leituras</button><button type="button" class="tab" data-tab="rel">Relatórios</button><button type="button" id="teamb" class="ghost" hidden>Equipe</button></nav>
+<nav aria-label="Seções" id="nav" hidden><button type="button" class="tab on" data-tab="cad">Cadastros</button><button type="button" class="tab" data-tab="man">Manutenções</button><button type="button" class="tab" data-tab="lei">Leituras</button><button type="button" class="tab" data-tab="relm">Relatórios Manutenção</button><button type="button" class="tab" data-tab="rell">Relatórios Leituras</button><button type="button" id="teamb" class="ghost" hidden>Equipe</button></nav>
 </div></header>
 
 <section id="login" class="login" hidden>
@@ -66,7 +66,6 @@
 </div>
 <div id="relv" hidden>
 <div class="bar"><div class="wrap rbar">
-<div class="seg" role="tablist" aria-label="Tipo de relatório"><button type="button" role="tab" data-rt="man">Relatórios de manutenções</button><button type="button" role="tab" data-rt="lei">Relatórios de leitura Gás/Água</button></div>
 <span class="mp" id="rref"><button type="button" data-mv="-1" aria-label="Mês anterior">‹</button><b></b><button type="button" data-mv="1" aria-label="Próximo mês">›</button></span>
 </div></div>
 <main><h2 class="wrap rtit" id="rtit"></h2><div class="wrap" id="rlist"></div></main>
@@ -122,7 +121,7 @@
 <dialog id="perm"><form id="pfrm" method="dialog" class="pad" novalidate>
 <h3 id="pt" tabindex="-1" autofocus>Permissões</h3><p class="muted" id="pe"></p>
 <fieldset class="linit"><legend>Abas que aparecem</legend>
-<div class="pabas"><label class="chk"><input type="checkbox" name="aba" value="cad"> Cadastros</label><label class="chk"><input type="checkbox" name="aba" value="man"> Manutenções</label><label class="chk"><input type="checkbox" name="aba" value="lei"> Leituras</label><label class="chk"><input type="checkbox" name="aba" value="rel"> Relatórios</label></div>
+<div class="pabas"><label class="chk"><input type="checkbox" name="aba" value="cad"> Cadastros</label><label class="chk"><input type="checkbox" name="aba" value="man"> Manutenções</label><label class="chk"><input type="checkbox" name="aba" value="lei"> Leituras</label><label class="chk"><input type="checkbox" name="aba" value="relm"> Relatórios Manutenção</label><label class="chk"><input type="checkbox" name="aba" value="rell"> Relatórios Leituras</label></div>
 </fieldset>
 <fieldset class="linit"><legend>Condomínios</legend>
 <label class="chk ptodos"><input type="checkbox" id="ptodos"> Todos (inclusive os que forem cadastrados depois)</label>

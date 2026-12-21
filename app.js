@@ -26,12 +26,14 @@ function ficha(c){
 }
 
 // permissões da pessoa (Equipe): abas visíveis e condomínios liberados (admin vê tudo)
-const ABAS=['cad','man','lei','rel'];
-const minhasAbas=()=>!me||me.admin||!me.abas||!me.abas.length?ABAS:ABAS.filter(t=>me.abas.includes(t));
+const ABAS=['cad','man','lei','relm','rell'];
+// 'rel' era a aba única de Relatórios: quem tinha ela continua vendo as duas novas
+const expAbas=a=>a?a.flatMap(t=>t==='rel'?['relm','rell']:[t]):a;
+const minhasAbas=()=>!me||me.admin||!me.abas||!me.abas.length?ABAS:ABAS.filter(t=>expAbas(me.abas).includes(t));
 const condoOk=id=>!me||me.admin||!me.condos||me.condos.includes(id);
 function aplicaPerm(){const ab=minhasAbas();for(const b of document.querySelectorAll('nav .tab'))b.hidden=!ab.includes(b.dataset.tab);
   if(!ab.includes(tab))showTab(ab[0]);$('#add').hidden=!!(me&&!me.admin&&me.condos)}
-async function load(){ condos = (await S.all('condominios')).filter(c=>condoOk(c.id)); manuts = (await S.all('manutencoes')).filter(r=>condoOk(r.condominio_id)); aptos = (await S.all('apartamentos')).filter(r=>condoOk(r.condominio_id)); leits = (await S.all('leituras')).filter(r=>condoOk(r.condominio_id)); render(); renderMan(); renderLei(); if(tab==='rel')renderRel(); }
+async function load(){ condos = (await S.all('condominios')).filter(c=>condoOk(c.id)); manuts = (await S.all('manutencoes')).filter(r=>condoOk(r.condominio_id)); aptos = (await S.all('apartamentos')).filter(r=>condoOk(r.condominio_id)); leits = (await S.all('leituras')).filter(r=>condoOk(r.condominio_id)); render(); renderMan(); renderLei(); if(tab==='relm'||tab==='rell')renderRel(); }
 
 function render(){
   const q=$('#q').value.trim().toLowerCase();
@@ -101,12 +103,12 @@ $('#list').addEventListener('click',e=>{
 
 
 // ---------- Abas ----------
-let tab=localStorage.getItem('ms.tab')||'cad';
+let tab=localStorage.getItem('ms.tab')||'cad';if(tab==='rel')tab=localStorage.getItem('ms.rt')==='lei'?'rell':'relm';
 function showTab(t){
   tab=t;localStorage.setItem('ms.tab',t);
   for(const b of document.querySelectorAll('nav .tab'))b.classList.toggle('on',b.dataset.tab===t);
-  $('#cadv').hidden=t!=='cad';$('#manv').hidden=t!=='man';$('#leiv').hidden=t!=='lei';$('#relv').hidden=t!=='rel';
-  if(t==='rel')try{renderRel()}catch(e){}
+  $('#cadv').hidden=t!=='cad';$('#manv').hidden=t!=='man';$('#leiv').hidden=t!=='lei';$('#relv').hidden=t!=='relm'&&t!=='rell';
+  if(t==='relm'||t==='rell')try{renderRel()}catch(e){}
 }
 for(const b of document.querySelectorAll('nav .tab'))b.addEventListener('click',()=>showTab(b.dataset.tab));
 showTab(tab);
@@ -666,11 +668,11 @@ $('#llist').addEventListener('click',e=>{
 });
 
 // ---------- Relatórios ----------
-let rtipo=localStorage.getItem('ms.rt')||'man',rref=null;
+let rref=null;
 function renderRel(){
+  const rtipo=tab==='rell'?'lei':'man';
   if(!rref)rref=curRef();
   $('#rref b').textContent=refName(rref);
-  for(const b of document.querySelectorAll('[data-rt]')){b.classList.toggle('on',b.dataset.rt===rtipo);b.setAttribute('aria-selected',b.dataset.rt===rtipo)}
   $('#rtit').textContent=(rtipo==='man'?'Manutenções':'Leituras de gás e água')+' · '+refName(rref);
   let html='';
   if(rtipo==='man'){
@@ -690,7 +692,6 @@ function renderRel(){
   }
   $('#rlist').innerHTML=html;
 }
-for(const b of document.querySelectorAll('[data-rt]'))b.addEventListener('click',()=>{rtipo=b.dataset.rt;localStorage.setItem('ms.rt',rtipo);renderRel()});
 $('#rref').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;rref=+b.dataset.mv>0?nextRef(rref):prevRef(rref);renderRel()});
 
 $('#rlist').addEventListener('click',async e=>{
@@ -880,10 +881,10 @@ $('#wre').addEventListener('click',async()=>{const{data:{session}}=await S.sb.au
 S.sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'||ev==='INITIAL_SESSION')setTimeout(()=>showApp(session)) });
 
 // Equipe (só admin)
-const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',rel:'Relatórios'};
+const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras'};
 let teamRows=[],pu=null,psel=new Set();
 const resumo=u=>u.admin?'Administrador: vê tudo':!u.aprovado?'Aguardando aprovação':
-  'Abas: '+(u.abas&&u.abas.length?ABAS.filter(t=>u.abas.includes(t)).map(t=>ABN[t]).join(', '):'todas')+' · Condomínios: '+(u.condos?u.condos.length:'todos');
+  'Abas: '+(u.abas&&u.abas.length?ABAS.filter(t=>expAbas(u.abas).includes(t)).map(t=>ABN[t]).join(', '):'todas')+' · Condomínios: '+(u.condos?u.condos.length:'todos');
 async function team(){
   const{data,error}=await S.sb.from('equipe').select('*').order('created_at');
   if(error){$('#tl').textContent='Não foi possível carregar (precisa de internet).';return}
@@ -900,7 +901,7 @@ $('#tl').addEventListener('click',async e=>{
 function openPerm(u){
   if(!u)return;pu=u;const f=$('#pfrm');
   $('#pe').textContent=u.nome&&u.nome!==u.email?u.nome+' · '+u.email:u.email;$('#perr').textContent='';$('#pq').value='';
-  for(const el of f.querySelectorAll('[name=aba]'))el.checked=!u.abas||!u.abas.length||u.abas.includes(el.value);
+  for(const el of f.querySelectorAll('[name=aba]'))el.checked=!u.abas||!u.abas.length||expAbas(u.abas).includes(el.value);
   $('#ptodos').checked=!u.condos;psel=new Set(u.condos||[]);drawPerm();$('#perm').showModal();
 }
 function drawPerm(){
