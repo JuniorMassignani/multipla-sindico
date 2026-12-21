@@ -296,7 +296,6 @@ function renderLei(){
 ${fz?`<p class="fz">Leitura de ${refName(ref)} finalizada em ${dBR(fz.slice(0,10))}. Para mudar algo, toque no cadeado.</p>`:''}
 <div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
 <div class="act"><button type="button" class="pri" data-l="reg" ${aps.length&&!fz?'':'disabled'}>Registrar leitura</button><button type="button" data-l="edit" ${has&&!fz?'':'disabled'}>Editar leitura</button><button type="button" class="danger" data-l="del" ${has&&!fz?'':'disabled'}>Excluir</button></div>
-<div class="act2">${cMed(c).map(t=>`<button type="button" data-l="${t==='gas'?'xg':'xa'}" ${aps.length?'':'disabled'}>Exportar ${tNome(t)}</button>`).join('')}</div>
 </article>`}).join('');
 }
 
@@ -638,9 +637,9 @@ async function deliver(blob,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 // texto em Windows-1252 (ANSI), como o Excel em português salva o "CSV separado por ;"
-function exportar(c,t){
+function exportar(c,t,ref){
   // planilha Excel simples (uma linha por unidade) para o Claude Code ler e lançar no AlmahCondos
-  const ref=defRef(c),aps=aptsOf(c.id).filter(a=>meters(a).includes(t)),tipo=t==='gas'?'GÁS':'ÁGUA';
+  ref=ref||defRef(c);const aps=aptsOf(c.id).filter(a=>meters(a).includes(t)),tipo=t==='gas'?'GÁS':'ÁGUA';
   const rows=[['Condomínio','Mês','Tipo','Bloco','Unidade','Identificador','Leitura Anterior','Leitura Atual','Consumo','Data da Leitura','Situação']];
   let lidas=0;
   for(const a of aps){const l=leitOf(a.id,ref)||{};const at=l[t]!=null?num(l[t]):null,an=anterior(a,ref,t);
@@ -663,8 +662,6 @@ $('#llist').addEventListener('click',e=>{
   else if(k==='edit')openGrid(c);
   else if(k==='del')delMonth(c);
   else if(k==='lock')lockMonth(c);
-  else if(k==='xg')exportar(c,'gas');
-  else if(k==='xa')exportar(c,'agua');
 });
 
 // ---------- Relatórios ----------
@@ -690,6 +687,7 @@ function renderRel(){
       const aps=aptsOf(c.id),ok=aps.filter(a=>uStatus(a,rref)==='ok').length;
       return `<article class="c rc"><h2>${esc(c.nome)}<small>${ok} de ${aps.length} unidades lidas</small></h2>
 <div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
+<div class="act2">${cMed(c).map(t=>`<button type="button" data-rl="${t==='gas'?'xg':'xa'}" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Exportar ${tNome(t)}</button>`).join('')}</div>
 <div class="act"><button type="button" class="pri" data-rl="rel" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Gerar relatório</button><button type="button" data-rl="fot" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Fotos dos relógios</button></div></article>`}).join('')||(q?'<div class="empty">Nada encontrado para essa busca.</div>':'<div class="empty">Nenhum condomínio marcado para Leituras.</div>');
   }
   $('#rlist').innerHTML=html;
@@ -700,6 +698,7 @@ $('#rref').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if
 $('#rlist').addEventListener('click',async e=>{
   const b=e.target.closest('[data-rl]');if(!b||b.disabled)return;
   const c=condos.find(x=>x.id===b.dataset.c);if(!c)return;
+  if(b.dataset.rl==='xg'||b.dataset.rl==='xa'){exportar(c,b.dataset.rl==='xg'?'gas':'agua',rref);return}
   const t0=b.textContent;b.disabled=true;b.textContent='Gerando...';
   try{b.dataset.rl==='rel'?await pdfLeituras(c,rref):await pdfFotos(c,rref,(i,n)=>b.textContent='Fotos '+i+' de '+n)}
   catch(err){console.warn(err);toast(err.message||'Não foi possível gerar o PDF')}
