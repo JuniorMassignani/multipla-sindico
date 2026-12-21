@@ -93,6 +93,7 @@ label.chk input{width:22px;height:22px;flex:none}
 .prog i{display:block;height:100%;background:#0b63ad}
 .lc .act2,.rc .act2{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px dashed var(--line)}
 .lc .act2 button,.rc .act2 button{min-height:38px;font-size:14px;padding:6px 12px}
+.rc .act2 .muted{font-size:13px;align-self:center}
 .ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:60vh;overflow:auto}
 .ub{display:grid;gap:2px;justify-items:start;text-align:left;min-height:56px;padding:6px 10px;font-weight:700}
 .ub small{font-weight:400;font-size:12px}
