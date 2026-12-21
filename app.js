@@ -674,24 +674,27 @@ function renderRel(){
   if(!rref)rref=curRef();
   $('#rref b').textContent=refName(rref);
   $('#rtit').textContent=(rtipo==='man'?'Manutenções':'Leituras de gás e água')+' · '+refName(rref);
+  const q=semAc($('#rq').value).trim().toLowerCase(),busca=c=>!q||semAc(c.nome).toLowerCase().includes(q);
+  const porNum=(a,b)=>a.nome.localeCompare(b.nome,'pt-BR',{numeric:true});
   let html='';
   if(rtipo==='man'){
-    const list=condos.filter(c=>c.manutencao).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+    const list=condos.filter(c=>c.manutencao&&busca(c)).sort(porNum);
     html=list.map(c=>{
       const rs=manuts.filter(r=>r.condominio_id===c.id&&!r.deleted&&String(r.data||'').slice(0,7)===rref);
       const nm=rs.filter(r=>(r.tipo||'manutencao')==='manutencao').length,na=rs.length-nm;
       return `<article class="c rc"><h2>${esc(c.nome)}<small>${rs.length?nm+' manutenç'+(nm===1?'ão':'ões')+' · '+na+' aquisiç'+(na===1?'ão':'ões'):'Nada registrado neste mês'}</small></h2>
-<div class="act"><button type="button" class="pri" disabled title="Próximo passo">Gerar relatório</button></div></article>`}).join('')||'<div class="empty">Nenhum condomínio marcado para Manutenções.</div>';
+<div class="act"><button type="button" class="pri" disabled title="Próximo passo">Gerar relatório</button></div></article>`}).join('')||(q?'<div class="empty">Nada encontrado para essa busca.</div>':'<div class="empty">Nenhum condomínio marcado para Manutenções.</div>');
   }else{
-    const list=condos.filter(c=>c.leitura).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+    const list=condos.filter(c=>c.leitura&&busca(c)).sort(porNum);
     html=list.map(c=>{
       const aps=aptsOf(c.id),ok=aps.filter(a=>uStatus(a,rref)==='ok').length;
       return `<article class="c rc"><h2>${esc(c.nome)}<small>${ok} de ${aps.length} unidades lidas</small></h2>
 <div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
-<div class="act"><button type="button" class="pri" data-rl="rel" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Gerar relatório</button><button type="button" data-rl="fot" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Fotos dos relógios</button></div></article>`}).join('')||'<div class="empty">Nenhum condomínio marcado para Leituras.</div>';
+<div class="act"><button type="button" class="pri" data-rl="rel" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Gerar relatório</button><button type="button" data-rl="fot" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Fotos dos relógios</button></div></article>`}).join('')||(q?'<div class="empty">Nada encontrado para essa busca.</div>':'<div class="empty">Nenhum condomínio marcado para Leituras.</div>');
   }
   $('#rlist').innerHTML=html;
 }
+$('#rq').addEventListener('input',renderRel);
 $('#rref').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;rref=+b.dataset.mv>0?nextRef(rref):prevRef(rref);renderRel()});
 
 $('#rlist').addEventListener('click',async e=>{

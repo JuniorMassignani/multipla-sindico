@@ -18,7 +18,7 @@ nav span.off{background:transparent;color:#fff;border:1.5px solid #fff;opacity:.
 .bar .wrap{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
 textarea{min-height:80px;resize:vertical}
-#q{flex:1 1 220px;min-height:44px}
+#q,#rq{flex:1 1 220px;min-height:44px}
 button,.btn{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
 button.pri{background:#0a0a0a;color:#fff;border-color:#0a0a0a}
 button.ghost{background:transparent;color:#fff;border-color:#fff;min-height:36px;padding:4px 12px}
