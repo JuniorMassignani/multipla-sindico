@@ -2,9 +2,29 @@
 // Tudo é gravado primeiro no aparelho; a fila envia quando houver internet e login.
 (function () {
   const C = window.CONFIG;
-  const sb = supabase.createClient(C.url, C.key, { auth: { persistSession: true, autoRefreshToken: true } });
+  // Com sinal fraco um pedido pode ficar sem resposta para sempre e travar a fila: todo pedido tem prazo,
+  // e os que ficaram presos na rede antiga são cancelados quando a internet volta.
+  const PRAZO = 30000, PRAZO_FOTO = 60000, PRAZO_LEITURA = 90000;
+  const abertos = new Set();
+  function rede(url, o = {}) {
+    const u = String(url && url.url || url), c = new AbortController();
+    const tipo = u.includes('/auth/v1/') ? 'auth' : u.includes('/functions/v1/') ? 'leitura' : 'dados';
+    const p = { c, tipo, em: Date.now() };
+    abertos.add(p);
+    // o prazo cobre também o corpo da resposta; cancelar um pedido já concluído não tem efeito
+    setTimeout(() => { abertos.delete(p); c.abort(); }, tipo === 'leitura' ? PRAZO_LEITURA : u.includes('/storage/v1/') ? PRAZO_FOTO : PRAZO);
+    if (o.signal) { if (o.signal.aborted) c.abort(); else o.signal.addEventListener('abort', () => c.abort()); }
+    return fetch(url, { ...o, signal: c.signal });
+  }
+  function cancela(quais) { for (const p of [...abertos]) if (p.tipo !== 'auth' && quais(p)) { abertos.delete(p); p.c.abort(); } }
+
+  const sb = supabase.createClient(C.url, C.key, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: rede } });
+  // login guardado no aparelho (continua lá mesmo vencido, até a internet voltar e ele ser renovado)
+  function savedSession() {
+    try { const s = JSON.parse(localStorage.getItem('sb-' + new URL(C.url).hostname.split('.')[0] + '-auth-token')); return s && s.user ? s : null; } catch (e) { return null; }
+  }
   const listeners = new Set();
-  let dbp, syncing = false, again = false, lastError = '';
+  let dbp, syncing = false, again = false, lastError = '', retry = 0;
 
   function open() {
     if (dbp) return dbp;
@@ -82,23 +102,37 @@
   async function sync() {
     if (syncing) { again = true; return; }
     if (!navigator.onLine) { emit(); return; }
-    const { data: { session } } = await sb.auth.getSession();
-    if (!session) return;
-    syncing = true; lastError = ''; emit();
+    clearTimeout(retry);
+    syncing = true; lastError = '';
+    let falha = null; // erro de um item só: os outros continuam
     try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) {
+        if (savedSession()) throw new Error('Sem conexão para renovar o login');
+        return;
+      }
+      emit();
       // 1. fotos pendentes
       const files = (await tx('files', 'readonly', s => req(s.getAll()))).filter(f => !f.uploaded);
       for (const f of files) {
         const { error } = await sb.storage.from(C.bucket).upload(f.path, f.blob, { contentType: 'image/jpeg', upsert: false });
-        if (error && !/exists|Duplicate/i.test(error.message)) throw error;
+        if (error && !/exists|Duplicate/i.test(error.message)) {
+          if (!error.status && !error.statusCode) throw error; // sem rede: tenta tudo de novo depois
+          falha = falha || error; continue;
+        }
         await tx('files', 'readwrite', s => s.put({ ...f, uploaded: true }));
       }
       // 2. fila de alterações, na ordem
       const ops = await tx('outbox', 'readonly', s => req(s.getAll()));
+      const parados = new Set();
       for (const op of ops) {
+        if (parados.has(op.id)) continue; // mantém a ordem das alterações da mesma linha
         const { updated_at, updated_by, created_at, ...row } = op.row;
         const { error } = await sb.from(op.table).upsert(row);
-        if (error) throw error;
+        if (error) {
+          if (!error.code) throw error;
+          falha = falha || error; parados.add(op.id); continue;
+        }
         await tx('outbox', 'readwrite', s => s.delete(op.seq));
       }
       // 3. baixa o que mudou na nuvem
@@ -118,6 +152,7 @@
           if (data.length < 500) break;
         }
       }
+      if (falha) throw falha;
       await tx('meta', 'readwrite', s => s.put({ k: 'lastSync', v: new Date().toISOString() }));
     } catch (e) {
       lastError = e.message || String(e);
@@ -125,6 +160,7 @@
     } finally {
       syncing = false; emit();
       if (again) { again = false; setTimeout(sync, 300); }
+      else if (lastError) retry = setTimeout(sync, 15000);
     }
   }
 
@@ -154,10 +190,12 @@
     return sync();
   }
 
-  window.addEventListener('online', sync);
+  // internet voltou: larga o que ficou preso na rede antiga e envia já
+  window.addEventListener('online', () => { cancela(() => true); sync(); });
   window.addEventListener('offline', emit);
   setInterval(sync, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { cancela(p => p.tipo === 'dados' && Date.now() - p.em > 20000); sync(); } });
+  sb.auth.onAuthStateChange(ev => { if (ev === 'TOKEN_REFRESHED') setTimeout(sync); });
 
-  window.Store = { sb, uuid, all, get, save, remove, putFile, fileUrl, sync, status, on, pending, clearLocal, resync };
+  window.Store = { sb, savedSession, busy: () => syncing, uuid, all, get, save, remove, putFile, fileUrl, sync, status, on, pending, clearLocal, resync };
 })();
