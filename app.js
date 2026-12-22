@@ -57,7 +57,7 @@ async function copy(t){
   let ok=false;try{ok=document.execCommand('copy')}catch(e){}
   a.remove();toast(ok?'Copiado':'Não foi possível copiar');
 }
-let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
+let tt;function toast(m,ms=1800){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),ms)}
 
 function openForm(c){
   editing=c||null;const f=$('#frm');f.reset();$('#ferr').textContent='';
@@ -645,11 +645,22 @@ $('#uapdel').addEventListener('click',async()=>{
 });
 
 // exportar no formato do sistema
-async function deliver(blob,name){
-  const file=new File([blob],name,{type:blob.type});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+function baixar(file){
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
+const podeComp=(()=>{try{return !!navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.pdf',{type:'application/pdf'})]})}catch(e){return false}})();
+// PDF que demorou a ficar pronto: o navegador só abre o compartilhar logo após um toque, então fica guardado 3 min para o próximo
+const prontos=new Map();
+const pronto=k=>{const p=prontos.get(k);if(p&&Date.now()-p.t<180000)return p.file;prontos.delete(k);return null};
+async function compartilhar(file,k){
+  try{await navigator.share({files:[file],title:file.name});prontos.delete(k)}
+  catch(e){
+    if(e.name==='AbortError'){prontos.delete(k);return}
+    if(e.name!=='NotAllowedError')throw new Error('Não foi possível compartilhar. Use o botão de baixar.');
+    prontos.set(k,{file,t:Date.now()});toast('Pronto! Toque de novo no ícone.',4000);
+  }
+}
+const ICO_COMP='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>';
 // texto em Windows-1252 (ANSI), como o Excel em português salva o "CSV separado por ;"
 function planilha(c,t,ref){
   // planilha Excel simples (uma linha por unidade) para o Claude Code ler e lançar no AlmahCondos
@@ -712,7 +723,7 @@ function renderRel(){
       return `<article class="c rc"><h2>${esc(c.nome)}<small>${ok} de ${aps.length} unidades lidas</small></h2>
 <div class="prog"><i style="width:${aps.length?Math.round(ok/aps.length*100):0}%"></i></div>
 <div class="act2"><button type="button" data-rl="exp" data-c="${esc(c.id)}" ${aps.length&&fech(c,rref)?'':'disabled'}>Exportar ${cMed(c).length>1?'planilhas (gás e água)':'planilha ('+tNome(cMed(c)[0])+')'}</button>${aps.length&&!fech(c,rref)?'<span class="muted">Libera quando a leitura de '+refName(rref)+' for finalizada (cadeado na aba Leituras).</span>':''}</div>
-<div class="act"><button type="button" class="pri" data-rl="rel" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Gerar relatório</button><button type="button" data-rl="fot" data-c="${esc(c.id)}" ${aps.length?'':'disabled'}>Fotos dos relógios</button></div></article>`}).join('')||(q?'<div class="empty">Nada encontrado para essa busca.</div>':'<div class="empty">Nenhum condomínio marcado para Leituras.</div>');
+<div class="act dl">${[['rel','Gerar relatório','pri'],['fot','Fotos dos relógios','']].map(([k,n,cl])=>`<div><button type="button" class="${cl}" data-rl="${k}" data-c="${esc(c.id)}" title="Baixar o PDF" ${aps.length?'':'disabled'}>${n}</button>${podeComp?`<button type="button" class="comp${pronto(k+c.id+rref)?' ok':''}" data-rl="${k}" data-comp data-c="${esc(c.id)}" title="Compartilhar" aria-label="Compartilhar: ${n}" ${aps.length?'':'disabled'}>${ICO_COMP}</button>`:''}</div>`).join('')}</div></article>`}).join('')||(q?'<div class="empty">Nada encontrado para essa busca.</div>':'<div class="empty">Nenhum condomínio marcado para Leituras.</div>');
   }
   $('#rlist').innerHTML=html;
 }
@@ -723,10 +734,15 @@ $('#rlist').addEventListener('click',async e=>{
   const b=e.target.closest('[data-rl]');if(!b||b.disabled)return;
   const c=condos.find(x=>x.id===b.dataset.c);if(!c)return;
   if(b.dataset.rl==='exp'){exportar(c,rref);return}
-  const t0=b.textContent;b.disabled=true;b.textContent='Gerando...';
-  try{b.dataset.rl==='rel'?await pdfLeituras(c,rref):await pdfFotos(c,rref,(i,n)=>b.textContent='Fotos '+i+' de '+n)}
-  catch(err){console.warn(err);toast(err.message||'Não foi possível gerar o PDF')}
-  finally{b.disabled=false;b.textContent=t0}
+  // o andamento aparece no botão com nome, mesmo quando o toque foi no ícone de compartilhar
+  const comp='comp' in b.dataset,rel=b.dataset.rl==='rel',k=b.dataset.rl+c.id+rref,bs=[...b.parentElement.children],m=bs[0],sh=bs[1];
+  const t0=m.textContent;bs.forEach(x=>x.disabled=true);
+  try{
+    let f=comp&&pronto(k);
+    if(!f){m.textContent='Gerando...';f=rel?await pdfLeituras(c,rref):await pdfFotos(c,rref,(i,n)=>m.textContent='Fotos '+i+' de '+n)}
+    if(comp)await compartilhar(f,k);else{baixar(f);toast(rel?'Relatório baixado':'Fotos baixadas')}
+  }catch(err){console.warn(err);toast(err.message||'Não foi possível gerar o PDF',4000)}
+  finally{bs.forEach(x=>x.disabled=false);m.textContent=t0;if(sh)sh.classList.toggle('ok',!!pronto(k))}
 });
 
 // ---------- PDF ----------
@@ -799,7 +815,7 @@ async function pdfLeituras(c,ref){
     doc.text(n+' registro(s) encontrado(s)',X[1],y+4.5);doc.text(n3(tot),X[4],y+4.5,{align:'right'});
   });
   rodape(doc);
-  await deliver(doc.output('blob'),'Relatório de Leituras - '+c.nome.replace(/[\\/:*?"<>|]/g,'')+' - '+ref+'.pdf');
+  return new File([doc.output('blob')],'Relatório de Leituras - '+c.nome.replace(/[\\/:*?"<>|]/g,'')+' - '+ref+'.pdf',{type:'application/pdf'});
 }
 async function imgData(path){
   const u=path&&await S.fileUrl(path);if(!u)return null;
@@ -831,7 +847,7 @@ async function pdfFotos(c,ref,prog){
     y+=BH+4;
   }
   rodape(doc);
-  await deliver(doc.output('blob'),'Fotos dos Relógios - '+c.nome.replace(/[\\/:*?"<>|]/g,'')+' - '+ref+'.pdf');
+  return new File([doc.output('blob')],'Fotos dos Relógios - '+c.nome.replace(/[\\/:*?"<>|]/g,'')+' - '+ref+'.pdf',{type:'application/pdf'});
 }
 
 // Status de sincronização no topo
