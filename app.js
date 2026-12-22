@@ -1099,7 +1099,7 @@ finExporta('#fexp',()=>'fin'+fref+fresp,finPdf,finXlsx,finArq);
 
 // Controle API Sicredi: as etapas de cada condomínio, na ordem em que acontecem
 const APIE=[['solicitado','Solicitado'],['termo','Termo SI'],['client_id','Client ID'],['remessa','Remessa'],['qitech','QITECH Cancel']];
-let agr='',apend=false,aed=null;
+let agr='',apend=false,acomp=false,aed=null;
 const apiFim=a=>a.dispensa||APIE.every(([k])=>a[k]);
 const apiGrupos=()=>[...new Set(finA.map(a=>a.grupo))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
 const apiLinhas=g=>finA.filter(a=>!g||a.grupo===g).sort((a,b)=>porOrdem(a,b)||a.nome.localeCompare(b.nome,'pt-BR',{numeric:true}));
@@ -1109,21 +1109,23 @@ async function apiSalva(a,patch){const r={...a,...patch};delete r._local;await S
 function renderApi(acha){
   const gs=apiGrupos();if(agr&&!gs.includes(agr))agr='';
   $('#ares').innerHTML=['',...gs].map(g=>`<button type="button" data-r="${esc(g)}" class="${g===agr?'on':''}" aria-pressed="${g===agr}">${esc(g||'Todos')} <small>${apiConta(apiLinhas(g)).join('/')}</small></button>`).join('');
-  $('#apend').checked=apend;
+  $('#apend').checked=apend;$('#acomp').checked=acomp;
   const base=apiLinhas(agr),[ok,n]=apiConta(base);
   $('#aprog').style.width=(n?Math.round(ok/n*100):0)+'%';
   $('#atot').textContent=n?ok+' de '+n+' com todas as etapas concluídas':'';
   $('#aexp').innerHTML=finBotoes(base.length);
-  const vis=base.filter(a=>(!apend||!apiFim(a))&&acha(a.nome,a.observacao||''));
+  const vis=base.filter(a=>(!apend||!apiFim(a))&&(!acomp||apiFim(a))&&acha(a.nome,a.observacao||''));
   $('#alist').innerHTML=gs.filter(g=>vis.some(a=>a.grupo===g)).map(g=>`<section class="fg2"><h2>${esc(g)}<button type="button" class="ren" data-ren="${esc(g)}" aria-label="Renomear o quadro ${esc(g)}">Renomear</button></h2>
 <div class="fh ah"><span>Condomínio</span>${APIE.map(([,t])=>`<span>${t}</span>`).join('')}</div>
 ${vis.filter(a=>a.grupo===g).map(a=>`<div class="fl al${apiFim(a)?' ok':''}" data-id="${esc(a.id)}">
 <button type="button" class="fn" data-f="ed" title="Editar">${esc(a.nome)}${a.observacao?`<small>${esc(a.observacao)}</small>`:''}</button>
 ${a.dispensa?'<div class="an">Não precisa da API</div>':APIE.map(([k,t])=>`<button type="button" class="ae${a[k]?' on':''}" data-f="${k}" aria-pressed="${!!a[k]}" aria-label="${t} de ${esc(a.nome)}"><span>${t}</span><b>${a[k]?'✓ OK':'Falta'}</b></button>`).join('')}
-</div>`).join('')}</section>`).join('')||`<div class="empty">${!finA.length?'Nenhum condomínio neste controle.':apend&&!$('#fq').value.trim()?'Nenhuma pendência: todas as etapas estão concluídas.':'Nada encontrado.'}</div>`;
+</div>`).join('')}</section>`).join('')||`<div class="empty">${!finA.length?'Nenhum condomínio neste controle.':apend&&!$('#fq').value.trim()?'Nenhuma pendência: todas as etapas estão concluídas.':acomp&&!$('#fq').value.trim()?'Nenhum condomínio com status completo.':'Nada encontrado.'}</div>`;
 }
 $('#ares').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){agr=b.dataset.r;renderFin()}});
-$('#apend').addEventListener('change',e=>{apend=e.target.checked;renderFin()});
+// um filtro é o contrário do outro: marcar um desmarca o outro
+$('#apend').addEventListener('change',e=>{apend=e.target.checked;if(apend)acomp=false;renderFin()});
+$('#acomp').addEventListener('change',e=>{acomp=e.target.checked;if(acomp)apend=false;renderFin()});
 $('#alist').addEventListener('click',async e=>{
   const n=e.target.closest('[data-ren]');if(n){openNome(n.dataset.ren,'api');return}
   const b=e.target.closest('[data-f]');if(!b)return;const id=b.closest('.fl').dataset.id,k=b.dataset.f,a=finA.find(x=>x.id===id);if(!a)return;
