@@ -212,3 +212,48 @@ h3[tabindex]:focus{outline:none}
 .tl{display:grid;gap:8px}
 .pick{display:grid;gap:8px}
 select:disabled{opacity:.7}
+
+/* Setor Financeiro */
+#fq{flex:1 1 200px;min-height:44px}
+.seg2{display:inline-flex;flex-wrap:wrap;gap:6px}
+.seg2 button.on{background:var(--em);border-color:var(--em);color:#fff}
+.seg2 small{font-weight:600;font-size:13px;opacity:.8}
+.ftop{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.fexp{display:flex;gap:8px;margin-left:auto}
+.fexp .comp{width:48px;padding:0}
+.ftot{margin:12px 0 6px;font-weight:700}
+.fpr{margin:0 0 16px}
+.fg2{margin:0 0 24px;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.fg2 h2{margin:0;font-size:19px;padding:10px 14px}
+.fh,.fl{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.5fr) minmax(0,1fr) 118px;gap:4px 14px;align-items:center;padding:6px 14px}
+.fh{background:var(--pale);font-size:13px;font-weight:700}
+.fl{border-top:1px solid light-dark(#c3cbd3,#2c4f73);font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.fl.ok{background:#92d050;color:#0a1f00;border-top-color:#6fa836}
+.fl.pd{background:light-dark(#fff1c2,#4a3a00)}
+.fn{justify-content:flex-start;text-align:left;border:0;background:none;color:inherit;padding:4px 0;font-size:14.5px;font-weight:700;line-height:1.3}
+.fn:hover{text-decoration:underline}
+.fp b{display:none}
+.fs{display:grid;gap:1px;justify-items:center}
+.fs small{font-size:11.5px}
+.fok{width:100%}
+.fl.ok .fok{min-height:36px;background:#1b7a3d;border-color:#1b7a3d;color:#fff}
+#fcl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px;margin-bottom:16px;align-items:start}
+.xc h2{font-size:17px;overflow-wrap:anywhere}
+.xi{display:flex;gap:10px;align-items:center;padding:4px 14px;border-bottom:1px dashed var(--line);min-height:50px}
+.xi b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.xi .xn,.xi>span{flex:1}
+.xn{display:block;text-align:left;border:0;background:none;padding:4px 0;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.xn:hover{text-decoration:underline}
+.xn small{display:block;font-weight:400;color:var(--muted)}
+.xt{font-weight:700;background:var(--pale)}
+@media(max-width:699px){
+  .fh{display:none}
+  .fl{grid-template-columns:minmax(0,1fr) 104px;padding:8px 12px}
+  .fn{grid-column:1;grid-row:1}
+  .fs{grid-column:2;grid-row:1}
+  .fo,.fp{grid-column:1/-1}
+  .fo:empty,.fp:empty{display:none}
+  .fp b{display:inline}
+  .fexp{margin-left:0;flex-wrap:wrap}
+  #fref{width:100%;justify-content:space-between}
+}

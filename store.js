@@ -33,15 +33,18 @@
   function open() {
     if (dbp) return dbp;
     dbp = new Promise((res, rej) => {
-      const r = indexedDB.open('multipla-sindico', 1);
+      const r = indexedDB.open('multipla-sindico', 2);
       r.onupgradeneeded = () => {
         const d = r.result;
-        for (const t of C.tables) d.createObjectStore(t, { keyPath: 'id' });
-        d.createObjectStore('outbox', { keyPath: 'seq', autoIncrement: true });
-        d.createObjectStore('files', { keyPath: 'path' }); // {path, blob, uploaded}
-        d.createObjectStore('meta', { keyPath: 'k' });
+        // quem já usa o app só ganha as tabelas novas; o que está no aparelho continua
+        const cria = (t, o) => { if (!d.objectStoreNames.contains(t)) d.createObjectStore(t, o); };
+        for (const t of C.tables) cria(t, { keyPath: 'id' });
+        cria('outbox', { keyPath: 'seq', autoIncrement: true });
+        cria('files', { keyPath: 'path' }); // {path, blob, uploaded}
+        cria('meta', { keyPath: 'k' });
       };
-      r.onsuccess = () => res(r.result);
+      // outra aba abriu uma versão mais nova: solta o banco para ela não ficar esperando
+      r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); dbp = null; }; res(r.result); };
       r.onerror = () => rej(r.error);
     });
     return dbp;

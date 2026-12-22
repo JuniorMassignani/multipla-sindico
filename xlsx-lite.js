@@ -79,21 +79,29 @@
     }
     return rows.filter(r => r.some(x => x !== ''));
   }
-  function toXLSX(rows, numericCols = []) {
+  // fmt (opcional): {larguras: [por coluna], estilos: [por linha: 0 normal, 1 título, 2 cabeçalho, 3 verde, 4 com borda]}
+  function toXLSX(rows, numericCols = [], fmt) {
     const x = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const col = i => String.fromCharCode(65 + i);
-    const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+    const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      (fmt ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>' + fmt.larguras.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>' : '') + '<sheetData>' +
       rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((v, ci) => {
         const ref = col(ci) + (ri + 1);
         if (ri > 0 && numericCols.includes(ci) && v !== '' && v != null && !isNaN(Number(v))) return `<c r="${ref}"><v>${Number(v)}</v></c>`;
-        return `<c r="${ref}" t="inlineStr"><is><t>${x(v ?? '')}</t></is></c>`;
-      }).join('') + '</row>').join('') + '</sheetData></worksheet>';
+        return `<c r="${ref}"${fmt && fmt.estilos[ri] ? ` s="${fmt.estilos[ri]}"` : ''} t="inlineStr"><is><t>${x(v ?? '')}</t></is></c>`;
+      }).join('') + '</row>').join('') + '</sheetData>' +
+      (fmt ? '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/>' : '') + '</worksheet>';
+    const pre = c => `<fill><patternFill patternType="solid"><fgColor rgb="${c}"/></patternFill></fill>`, xf = (fo, fi, bo) => `<xf numFmtId="0" fontId="${fo}" fillId="${fi}" borderId="${bo}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"${bo ? ' wrapText="1"' : ''}/></xf>`;
+    const lado = ['left', 'right', 'top', 'bottom'].map(l => `<${l} style="thin"><color rgb="FF808080"/></${l}>`).join('');
+    const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' + pre('FFD9E1F2') + pre('FF92D050') +
+      '</fills><borders count="2"><border/><border>' + lado + '</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="5"><xf xfId="0"/>' + xf(1, 0, 0) + xf(1, 2, 1) + xf(0, 3, 1) + xf(0, 0, 1) + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
     const f = s => te.encode(s);
     return zip([
-      { name: '[Content_Types].xml', data: f('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>') },
+      { name: '[Content_Types].xml', data: f('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' + (fmt ? '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' : '') + '</Types>') },
       { name: '_rels/.rels', data: f('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>') },
       { name: 'xl/workbook.xml', data: f('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Planilha1" sheetId="1" r:id="rId1"/></sheets></workbook>') },
-      { name: 'xl/_rels/workbook.xml.rels', data: f('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>') },
+      { name: 'xl/_rels/workbook.xml.rels', data: f('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' + (fmt ? '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' : '') + '</Relationships>') },
+      ...(fmt ? [{ name: 'xl/styles.xml', data: f(styles) }] : []),
       { name: 'xl/worksheets/sheet1.xml', data: f(sheet) }
     ]);
   }

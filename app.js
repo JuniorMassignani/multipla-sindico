@@ -4,7 +4,7 @@ const FIELDS = [['cnpj','CNPJ'],['endereco','Endereço'],['cidade','Cidade / UF'
 const CARD = ['cnpj','endereco','cidade','cep','obs'];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let condos = [], manuts = [], aptos = [], leits = [], editing = null;
+let condos = [], manuts = [], aptos = [], leits = [], finC = [], finM = [], finX = [], editing = null;
 
 function maskCnpj(v){const d=v.replace(/\D/g,'').slice(0,14);return d.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1/$2').replace(/(\d{4})(\d)/,'$1-$2')}
 // telefone (__) _____-____ ; se tiver letras (ex.: e-mail antigo) não mexe
@@ -26,14 +26,15 @@ function ficha(c){
 }
 
 // permissões da pessoa (Equipe): abas visíveis e condomínios liberados (admin vê tudo)
-const ABAS=['cad','man','relm','lei','rell'];
+const ABAS=['cad','man','relm','lei','rell','fin'];
 // 'rel' era a aba única de Relatórios: quem tinha ela continua vendo as duas novas
 const expAbas=a=>a?a.flatMap(t=>t==='rel'?['relm','rell']:[t]):a;
-const minhasAbas=()=>!me||me.admin||!me.abas||!me.abas.length?ABAS:ABAS.filter(t=>expAbas(me.abas).includes(t));
+// o Financeiro só aparece para Adm Master ou para quem tem um perfil com ele: acesso antigo (sem perfil) não inclui
+const minhasAbas=()=>!me||me.admin?ABAS:!me.abas||!me.abas.length?ABAS.filter(t=>t!=='fin'):ABAS.filter(t=>expAbas(me.abas).includes(t));
 const condoOk=id=>!me||me.admin||!me.condos||me.condos.includes(id);
 function aplicaPerm(){const ab=minhasAbas();for(const b of document.querySelectorAll('nav .tab'))b.hidden=!ab.includes(b.dataset.tab);
   if(!ab.includes(tab))showTab(ab[0]);$('#add').hidden=!!(me&&!me.admin&&me.condos)}
-async function load(){ condos = (await S.all('condominios')).filter(c=>condoOk(c.id)); manuts = (await S.all('manutencoes')).filter(r=>condoOk(r.condominio_id)); aptos = (await S.all('apartamentos')).filter(r=>condoOk(r.condominio_id)); leits = (await S.all('leituras')).filter(r=>condoOk(r.condominio_id)); render(); renderMan(); renderLei(); if(tab==='relm'||tab==='rell')renderRel(); if($('#lgrid').open)drawGrid(); }
+async function load(){ condos = (await S.all('condominios')).filter(c=>condoOk(c.id)); manuts = (await S.all('manutencoes')).filter(r=>condoOk(r.condominio_id)); aptos = (await S.all('apartamentos')).filter(r=>condoOk(r.condominio_id)); leits = (await S.all('leituras')).filter(r=>condoOk(r.condominio_id)); finC = (await S.all('fin_condominios')).filter(r=>condoOk(r.id)); finM = (await S.all('fin_mensal')).filter(r=>condoOk(r.condominio_id)); finX = await S.all('fin_contas'); render(); renderMan(); renderLei(); if(tab==='relm'||tab==='rell')renderRel(); if(tab==='fin')renderFin(); if($('#lgrid').open)drawGrid(); }
 
 function render(){
   const q=$('#q').value.trim().toLowerCase();
@@ -107,8 +108,9 @@ let tab=localStorage.getItem('ms.tab')||'cad';if(tab==='rel')tab=localStorage.ge
 function showTab(t){
   tab=t;localStorage.setItem('ms.tab',t);
   for(const b of document.querySelectorAll('nav .tab')){const on=b.dataset.tab===t;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');if(on)$('#sec').textContent=b.textContent.trim()}
-  $('#cadv').hidden=t!=='cad';$('#manv').hidden=t!=='man';$('#leiv').hidden=t!=='lei';$('#relv').hidden=t!=='relm'&&t!=='rell';
+  $('#cadv').hidden=t!=='cad';$('#manv').hidden=t!=='man';$('#leiv').hidden=t!=='lei';$('#relv').hidden=t!=='relm'&&t!=='rell';$('#finv').hidden=t!=='fin';
   if(t==='relm'||t==='rell')try{renderRel()}catch(e){}
+  if(t==='fin')try{renderFin()}catch(e){}
 }
 for(const b of document.querySelectorAll('nav .tab'))b.addEventListener('click',()=>{showTab(b.dataset.tab);scrollTo(0,0)});
 // menu lateral: fixo no computador; no celular abre pelos três tracinhos e some depois da escolha
@@ -869,6 +871,205 @@ async function pdfFotos(c,ref,prog){
   return new File([doc.output('blob')],'Fotos dos Relógios - '+c.nome.replace(/[\\/:*?"<>|]/g,'')+' - '+ref+'.pdf',{type:'application/pdf'});
 }
 
+// ---------- Setor Financeiro ----------
+// finC: condomínios do controle (o que se repete todo mês); finM: situação de cada mês; finX: contas Pool/Acerto
+let fref=null,fsec='ctl',fresp='',fpend=false,fed=null,fce=null,fgr='';
+const finMes=(id,ref)=>finM.find(m=>m.condominio_id===id&&m.referencia===ref);
+const finNome=f=>(condos.find(c=>c.id===f.id)||{}).nome||'';
+const finResps=()=>[...new Set(finC.map(f=>f.responsavel))].sort((a,b)=>b.localeCompare(a,'pt-BR'));
+// o mês com OK guarda a observação que valia naquele dia; os outros mostram a atual
+function finLinhas(ref){
+  return finC.filter(f=>f.inicio<=ref&&(!f.fim||ref<f.fim)&&finNome(f)).map(f=>{const m=finMes(f.id,ref)||{};
+    return{f,m,nome:finNome(f),ok:!!m.ok,obs:(m.ok?m.observacao:f.observacao)||'',pend:m.pendencia||''}})
+    .sort((a,b)=>(a.f.ordem??1e9)-(b.f.ordem??1e9)||a.nome.localeCompare(b.nome,'pt-BR',{numeric:true}));
+}
+const finOkTxt=m=>[m.ok_por?m.ok_por.split(' ')[0]:'',m.ok_em?new Date(m.ok_em).toLocaleDateString('pt-BR'):''].filter(Boolean).join(' · ');
+function renderFin(){
+  // o balancete fechado em um mês é o do mês anterior
+  if(!fref)fref=prevRef(curRef());
+  // contas Pool/Acerto: só para quem vê todos os condomínios (o banco também confere)
+  const soCtl=!!(me&&!me.admin&&me.condos);$('#fsec').hidden=soCtl;if(soCtl)fsec='ctl';
+  const ctl=fsec==='ctl',q=semAc($('#fq').value).trim().toLowerCase(),acha=(...t)=>!q||semAc(t.join(' ')).toLowerCase().includes(q);
+  for(const b of $('#fsec').children){b.classList.toggle('on',b.dataset.fs===fsec);b.setAttribute('aria-pressed',b.dataset.fs===fsec)}
+  $('#fctl').hidden=!ctl;$('#fcts').hidden=ctl;$('#fref').hidden=!ctl;
+  $('#fq').placeholder=ctl?'Buscar condomínio':'Buscar conta';
+  if(!ctl){renderContas(acha);return}
+  $('#fref b').textContent=refName(fref);
+  const todas=finLinhas(fref),rs=finResps().filter(r=>todas.some(x=>x.f.responsavel===r));if(fresp&&!rs.includes(fresp))fresp='';
+  const conta=r=>{const l=todas.filter(x=>!r||x.f.responsavel===r);return l.filter(x=>x.ok).length+'/'+l.length};
+  $('#fres').innerHTML=['',...rs].map(r=>`<button type="button" data-r="${esc(r)}" class="${r===fresp?'on':''}" aria-pressed="${r===fresp}">${esc(r||'Todos')} <small>${conta(r)}</small></button>`).join('');
+  $('#fpend').checked=fpend;
+  const base=todas.filter(x=>!fresp||x.f.responsavel===fresp),ok=base.filter(x=>x.ok).length;
+  $('#fprog').style.width=(base.length?Math.round(ok/base.length*100):0)+'%';
+  $('#ftot').textContent=!base.length?'':ok===base.length?'Tudo com OK em '+refName(fref):ok+' de '+base.length+' com OK em '+refName(fref);
+  $('#fexp').innerHTML=`<button type="button" data-x="pdf" ${base.length?'':'disabled'}>Exportar PDF</button>${podeComp?`<button type="button" class="comp" data-x="comp" title="Compartilhar o PDF" aria-label="Compartilhar o PDF" ${base.length?'':'disabled'}>${ICO_COMP}</button>`:''}<button type="button" data-x="xls" ${base.length?'':'disabled'}>Exportar Excel</button>`;
+  const vis=base.filter(x=>(!fpend||!x.ok)&&acha(x.nome,x.obs,x.pend));
+  $('#flist').innerHTML=rs.filter(r=>vis.some(x=>x.f.responsavel===r)).map(r=>`<section class="fg2"><h2>${esc(r)}</h2>
+<div class="fh" aria-hidden="true"><span>Condomínio</span><span>Observação</span><span>Pendências</span><span>Status</span></div>
+${vis.filter(x=>x.f.responsavel===r).map(x=>`<div class="fl${x.ok?' ok':x.pend?' pd':''}" data-id="${esc(x.f.id)}">
+<button type="button" class="fn" data-f="ed" title="Editar observação e pendências">${esc(x.nome)}</button>
+<div class="fo">${esc(x.obs)}</div>
+<div class="fp">${x.pend?`<b>Pendência: </b>${esc(x.pend)}`:''}</div>
+<div class="fs"><button type="button" class="fok" data-f="ok" aria-pressed="${x.ok}" aria-label="${x.ok?'Tirar o OK de ':'Dar OK em '}${esc(x.nome)}">${x.ok?'✓ OK':'Dar OK'}</button>${x.ok&&finOkTxt(x.m)?`<small>${esc(finOkTxt(x.m))}</small>`:''}</div>
+</div>`).join('')}</section>`).join('')||`<div class="empty">${!todas.length?'Nenhum condomínio no controle em '+refName(fref)+'.':fpend&&!q?'Nenhuma pendência: todos estão com OK.':'Nada encontrado.'}</div>`;
+}
+async function finSalvaMes(id,ref,patch){
+  const m=finMes(id,ref)||{id:await detId('fin|'+id+'|'+ref),condominio_id:id,referencia:ref,ok:false,deleted:false};
+  const r={...m,...patch};delete r._local;await S.save('fin_mensal',r);
+}
+const finSalvo=t=>toast(navigator.onLine?t:'Salvo no aparelho. Envio quando tiver internet');
+async function finOk(id){
+  const f=finC.find(x=>x.id===id),m=finMes(id,fref),ref=fref;if(!f)return;
+  if(!m||!m.ok){
+    await finSalvaMes(id,ref,{ok:true,ok_em:new Date().toISOString(),ok_por:me&&me.nome||null,observacao:f.observacao||null});
+    await load();finSalvo('OK em '+finNome(f));return;
+  }
+  $('#askt').textContent='Tirar o OK?';$('#askp').textContent=finNome(f)+' volta a ficar em aberto em '+refName(ref)+'.';$('#askok').textContent='Tirar o OK';
+  const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});
+  d.onclose=async()=>{if(d.returnValue!=='y')return;await finSalvaMes(id,ref,{ok:false,ok_em:null,ok_por:null,observacao:null});await load();finSalvo('OK retirado')};
+}
+$('#fsec').addEventListener('click',e=>{const b=e.target.closest('[data-fs]');if(b){fsec=b.dataset.fs;$('#fq').value='';renderFin()}});
+$('#fq').addEventListener('input',renderFin);
+$('#fref').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(b){fref=+b.dataset.mv>0?nextRef(fref):prevRef(fref);renderFin()}});
+$('#fres').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){fresp=b.dataset.r;renderFin()}});
+$('#fpend').addEventListener('change',e=>{fpend=e.target.checked;renderFin()});
+$('#flist').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;const id=b.closest('.fl').dataset.id;b.dataset.f==='ok'?finOk(id):openFin(finC.find(f=>f.id===id))});
+
+// editar a linha, ou pôr mais um condomínio no controle
+function openFin(f){
+  fed={f,ref:fref};const x=$('#ffrm'),m=f&&finMes(f.id,fref);x.reset();$('#fferr').textContent='';
+  $('#fft').textContent=f?finNome(f):'Pôr condomínio no controle';
+  $('#ffcl').hidden=!!f;$('#ffdel').hidden=!f;
+  if(!f){const fora=condos.filter(c=>!finC.some(y=>y.id===c.id&&(!y.fim||fref<y.fim))).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR',{numeric:true}));
+    x.condo.innerHTML='<option value="">Escolha</option>'+fora.map(c=>`<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('')}
+  $('#ffrs').innerHTML=finResps().map(r=>`<option value="${esc(r)}">`).join('');
+  x.responsavel.value=f?f.responsavel:fresp;x.observacao.value=f&&f.observacao||'';x.pendencia.value=m&&m.pendencia||'';
+  $('#ffpl').textContent='Pendências de '+refName(fref);
+  $('#ffok').textContent=m&&m.ok?refName(fref)+' já está com OK e guarda a observação daquele dia. O que você mudar aqui aparece nos meses em aberto.':'';
+  $('#fdlg').showModal();
+}
+$('#fadd').addEventListener('click',()=>openFin(null));
+$('#ffc').addEventListener('click',()=>$('#fdlg').close());
+$('#ffrm').addEventListener('submit',async e=>{
+  e.preventDefault();const x=e.target,{f,ref}=fed,err=$('#fferr'),t=n=>x[n].value.trim()||null;
+  const id=f?f.id:x.condo.value,resp=t('responsavel'),pend=t('pendencia');
+  if(!id){err.textContent='Escolha o condomínio.';return}
+  if(!resp){err.textContent='Informe o responsável.';return}
+  // quem saiu do controle e volta continua com o histórico
+  const ant=f||finC.find(y=>y.id===id);
+  const r={...(ant||{id,inicio:ref,ordem:Math.max(0,...finC.filter(y=>y.responsavel===resp).map(y=>y.ordem||0))+1,deleted:false}),responsavel:resp,observacao:t('observacao')};
+  if(!f){r.fim=null;if(r.inicio>ref)r.inicio=ref}
+  delete r._local;await S.save('fin_condominios',r);
+  const m=finMes(id,ref);if((m&&m.pendencia||null)!==pend)await finSalvaMes(id,ref,{pendencia:pend});
+  $('#fdlg').close();await load();finSalvo('Salvo');
+});
+$('#ffdel').addEventListener('click',()=>{
+  const{f,ref}=fed;$('#fdlg').close();
+  $('#askt').textContent='Tirar do controle?';$('#askp').textContent=finNome(f)+' deixa de aparecer a partir de '+refName(ref)+'. Os meses anteriores continuam guardados.';$('#askok').textContent='Tirar';
+  const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});
+  d.onclose=async()=>{if(d.returnValue!=='y')return;const r={...f,fim:ref};delete r._local;await S.save('fin_condominios',r);await load();finSalvo('Retirado do controle')};
+});
+
+// contas Pool/Acerto
+const porOrdem=(a,b)=>(a.ordem??1e9)-(b.ordem??1e9);
+function renderContas(acha){
+  const xs=[...finX].sort(porOrdem),gs=[...new Set(xs.map(x=>x.grupo))];
+  $('#fcl').innerHTML=gs.map(g=>{
+    const its=xs.filter(x=>x.grupo===g),vis=its.filter(x=>acha(g,x.nome,x.conta||''));if(!vis.length)return'';
+    const desp=its.some(x=>x.tipo==='despesa');
+    return `<article class="c xc" data-g="${esc(g)}"><h2>${esc(g)}</h2>
+${vis.map(x=>`<div class="xi"><button type="button" class="xn" data-x="${esc(x.id)}" title="Editar">${esc(x.nome)}${x.periodicidade?`<small>${esc(x.periodicidade)}</small>`:''}</button>${x.tipo==='despesa'?`<b>${esc(money(x.valor))}</b>`:x.conta?`<b>${esc(x.conta)}</b>${/\d/.test(x.conta)?`<button type="button" class="cp" data-cp="${esc(x.conta)}" aria-label="Copiar conta de ${esc(x.nome)}">Copiar</button>`:''}`:''}</div>`).join('')}
+${desp?`<div class="xi xt"><span>Total</span><b>${esc(money(its.reduce((s,x)=>s+Number(x.valor||0),0)))}</b></div>`:''}
+<div class="act"><button type="button" data-a="add">+ Adicionar</button><button type="button" data-a="ren">Mudar título</button></div></article>`}).join('')||`<div class="empty">${finX.length?'Nada encontrado.':'Nenhuma conta cadastrada.'}</div>`;
+}
+function contaTipo(){const d=$('#xfrm').tipo.value==='despesa';$('#xlc').hidden=d;$('#xlv').hidden=$('#xlp').hidden=!d}
+function openConta(c,grupo){
+  fce=c;const x=$('#xfrm');x.reset();$('#xerr').textContent='';$('#xt').textContent=c?'Editar item':'Novo item';$('#xdel').hidden=!c;
+  $('#xgs').innerHTML=[...new Set(finX.map(y=>y.grupo))].map(g=>`<option value="${esc(g)}">`).join('');
+  const irmao=finX.find(y=>y.grupo===grupo);
+  x.grupo.value=c?c.grupo:grupo||'';x.tipo.value=c?c.tipo:irmao?irmao.tipo:'conta';
+  if(c){x.nome.value=c.nome;x.conta.value=c.conta||'';x.valor.value=c.valor==null?'':String(c.valor).replace('.',',');x.periodicidade.value=c.periodicidade||''}
+  contaTipo();$('#xdlg').showModal();
+}
+$('#xfrm').tipo.addEventListener('change',contaTipo);
+$('#xnew').addEventListener('click',()=>openConta(null,''));
+$('#xc').addEventListener('click',()=>$('#xdlg').close());
+$('#fcl').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const g=b.closest('.xc').dataset.g;
+  if(b.dataset.cp)copy(b.dataset.cp);
+  else if(b.dataset.x)openConta(finX.find(x=>x.id===b.dataset.x));
+  else if(b.dataset.a==='add')openConta(null,g);
+  else if(b.dataset.a==='ren'){fgr=g;$('#gfrm').grupo.value=g;$('#gdlg').showModal()}
+});
+// aceita 1.234,56 e 1234.56
+const lerValor=v=>{v=v.replace(/[R$\s]/g,'');if(v==='')return null;return Number(v.includes(',')?v.replace(/\./g,'').replace(',','.'):/^\d{1,3}(\.\d{3})+$/.test(v)?v.replace(/\./g,''):v)};
+$('#xfrm').addEventListener('submit',async e=>{
+  e.preventDefault();const x=e.target,err=$('#xerr'),t=n=>x[n].value.trim()||null,desp=x.tipo.value==='despesa',valor=desp?lerValor(x.valor.value):null;
+  if(!t('grupo')){err.textContent='Informe o título da tabela.';return}
+  if(!t('nome')){err.textContent='Informe o nome.';return}
+  if(valor!=null&&isNaN(valor)){err.textContent='Valor inválido. Ex.: 145,00';return}
+  const r={...(fce||{ordem:Math.max(0,...finX.map(y=>y.ordem||0))+1,deleted:false}),grupo:t('grupo'),tipo:x.tipo.value,nome:t('nome'),conta:desp?null:t('conta'),valor,periodicidade:desp?t('periodicidade'):null};
+  delete r._local;await S.save('fin_contas',r);$('#xdlg').close();await load();finSalvo('Salvo');
+});
+$('#xdel').addEventListener('click',()=>{
+  const c=fce;$('#xdlg').close();$('#askt').textContent='Excluir item?';$('#askp').textContent=c.nome+' sai de '+c.grupo+'.';
+  const d=$('#ask');d.returnValue='';d.showModal();
+  d.onclose=async()=>{if(d.returnValue!=='y')return;await S.remove('fin_contas',c.id);await load();finSalvo('Excluído')};
+});
+$('#gc').addEventListener('click',()=>$('#gdlg').close());
+$('#gfrm').addEventListener('submit',async e=>{
+  e.preventDefault();const g=e.target.grupo.value.trim();if(!g)return;
+  if(g!==fgr)for(const x of finX.filter(y=>y.grupo===fgr)){const r={...x,grupo:g};delete r._local;await S.save('fin_contas',r)}
+  $('#gdlg').close();await load();finSalvo('Salvo');
+});
+
+// exportar o mês que está na tela: o responsável escolhido, ou os dois
+const finGrupos=()=>{const l=finLinhas(fref);return finResps().filter(r=>!fresp||r===fresp).map(r=>[r,l.filter(x=>x.f.responsavel===r)]).filter(g=>g[1].length)};
+const finArq=()=>'Controle de Balancetes'+(fresp?' '+fresp:'')+' - '+fref;
+function finXlsx(){
+  const rows=[['Controle de balancetes - '+refName(fref),'','','','']],est=[1];
+  for(const[r,l]of finGrupos()){
+    rows.push(['','','','',''],[r.toUpperCase(),'','','',''],['Condomínio','Observação','Status','Pendências','OK dado por']);est.push(0,1,2);
+    for(const x of l){rows.push([x.nome,x.obs,x.ok?'OK':'',x.pend,x.ok?finOkTxt(x.m):'']);est.push(x.ok?3:4)}
+  }
+  return new File([XL.toXLSX(rows,[],{larguras:[46,62,9,40,22],estilos:est})],finArq()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+async function finPdf(){
+  const{doc,lg}=await novoPDF(),X=[14,68,130,154],L=[54,62,24,42],tit='CONTROLE DE BALANCETES';let y;
+  const topo=()=>{cabec(doc,lg,tit);doc.setFont('courier','normal');doc.setFontSize(9);doc.text(refName(fref),105,42,{align:'center'});y=47};
+  const cab=r=>{doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(0);doc.text(r,14,y+4);y+=6;
+    doc.setFillColor(225,225,225);doc.rect(14,y,182,6,'F');doc.setFontSize(8);['Condomínio','Observação','Status','Pendências'].forEach((h,i)=>doc.text(h,X[i]+1.5,y+4.2));y+=6};
+  topo();
+  for(const[r,l]of finGrupos()){
+    const n=l.filter(x=>x.ok).length,t=r+' · '+n+' de '+l.length+' com OK';
+    if(y>255){doc.addPage();topo()}
+    cab(t);
+    for(const x of l){
+      doc.setFontSize(7.5);doc.setFont('helvetica','normal');
+      const cs=[x.nome,x.obs,x.ok?'OK':'',x.pend].map((v,i)=>v?doc.splitTextToSize(v,L[i]-3):[]);if(x.ok&&finOkTxt(x.m))cs[2].push(...doc.splitTextToSize(finOkTxt(x.m),L[2]-3));
+      const h=Math.max(...cs.map(c=>c.length),1)*3.2+2.6;
+      if(y+h>281){doc.addPage();topo();cab(r+' (continuação)');doc.setFontSize(7.5)}
+      if(x.ok){doc.setFillColor(146,208,80);doc.rect(14,y,182,h,'F')}
+      doc.setDrawColor(120);doc.setLineWidth(.15);
+      cs.forEach((c,i)=>{doc.rect(X[i],y,L[i],h);doc.setFont('helvetica',i===0||i===2?'bold':'normal');c.forEach((s,k)=>{if(i===2&&k)doc.setFont('helvetica','normal');doc.text(s,X[i]+1.5,y+3.6+k*3.2)})});
+      doc.setDrawColor(0);y+=h;
+    }
+    y+=6;
+  }
+  rodape(doc);
+  return new File([doc.output('blob')],finArq()+'.pdf',{type:'application/pdf'});
+}
+$('#fexp').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-x]');if(!b)return;const k='fin'+fref+fresp;
+  b.disabled=true;
+  try{
+    if(b.dataset.x==='xls'){baixar(finXlsx());toast('Planilha baixada')}
+    else if(b.dataset.x==='comp')await compartilhar([await finPdf()],k,finArq());
+    else{baixar(await finPdf());toast('PDF baixado')}
+  }catch(err){console.warn(err);toast(err.message||'Não foi possível gerar o arquivo',4000)}
+  finally{b.disabled=false}
+});
+
 // Status de sincronização no topo
 async function showSync(){
   const s=await S.status(),el=$('#sync');
@@ -951,7 +1152,8 @@ async function showApp(session){
   }
   screen('app');$('#teamb').hidden=!me.admin&&!me.gestor;aplicaPerm();
   // mudou a lista de condomínios liberados: baixa tudo de novo
-  const sig=JSON.stringify(me.admin?null:me.condos);
+  // (ou ganhou/perdeu o Financeiro: quem perdeu não fica com os dados no aparelho)
+  const sig=JSON.stringify(me.admin?null:me.condos)+(minhasAbas().includes('fin')?'+fin':'');
   if(localStorage.getItem('ms.perm')!==sig&&navigator.onLine){localStorage.setItem('ms.perm',sig);await load();showSync();await S.resync();await load();return}
   localStorage.setItem('ms.perm',sig);
   await load();showSync();S.sync();
@@ -1053,7 +1255,7 @@ $('#wre').addEventListener('click',async()=>{const{data:{session}}=await S.sb.au
 S.sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'||ev==='INITIAL_SESSION')setTimeout(()=>showApp(session)) });
 
 // Equipe (só admin)
-const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras'};
+const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras',fin:'Setor Financeiro'};
 let teamRows=[],perfis=[],pu=null,pfe=null;
 const nomePerfil=u=>u.admin?'Adm Master':(perfis.find(p=>p.id===u.perfil_id)||{}).nome||'';
 const nomeLocal=id=>(locais.find(l=>l.id===id)||{}).nome||'';
