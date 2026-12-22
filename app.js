@@ -873,7 +873,7 @@ async function pdfFotos(c,ref,prog){
 
 // ---------- Setor Financeiro ----------
 // finC: condomínios do controle (o que se repete todo mês); finM: situação de cada mês; finX: contas Pool/Acerto
-let fref=null,fsec='ctl',fresp='',fpend=false,fed=null,fce=null,fgr='';
+let fref=null,fsec='ctl',fresp='',fpend=false,fed=null,fce=null,fgr='',fgq=false;
 const finMes=(id,ref)=>finM.find(m=>m.condominio_id===id&&m.referencia===ref);
 const finNome=f=>(condos.find(c=>c.id===f.id)||{}).nome||'';
 const finResps=()=>[...new Set(finC.map(f=>f.responsavel))].sort((a,b)=>b.localeCompare(a,'pt-BR'));
@@ -904,7 +904,7 @@ function renderFin(){
   $('#ftot').textContent=!base.length?'':ok===base.length?'Tudo com OK em '+refName(fref):ok+' de '+base.length+' com OK em '+refName(fref);
   $('#fexp').innerHTML=`<button type="button" data-x="pdf" ${base.length?'':'disabled'}>Exportar PDF</button>${podeComp?`<button type="button" class="comp" data-x="comp" title="Compartilhar o PDF" aria-label="Compartilhar o PDF" ${base.length?'':'disabled'}>${ICO_COMP}</button>`:''}<button type="button" data-x="xls" ${base.length?'':'disabled'}>Exportar Excel</button>`;
   const vis=base.filter(x=>(!fpend||!x.ok)&&acha(x.nome,x.obs,x.pend));
-  $('#flist').innerHTML=rs.filter(r=>vis.some(x=>x.f.responsavel===r)).map(r=>`<section class="fg2"><h2>${esc(r)}</h2>
+  $('#flist').innerHTML=rs.filter(r=>vis.some(x=>x.f.responsavel===r)).map(r=>`<section class="fg2"><h2>${esc(r)}${soCtl?'':`<button type="button" class="ren" data-ren="${esc(r)}" aria-label="Renomear o quadro ${esc(r)}">Renomear</button>`}</h2>
 <div class="fh" aria-hidden="true"><span>Condomínio</span><span>Observação</span><span>Pendências</span><span>Status</span></div>
 ${vis.filter(x=>x.f.responsavel===r).map(x=>`<div class="fl${x.ok?' ok':x.pend?' pd':''}" data-id="${esc(x.f.id)}">
 <button type="button" class="fn" data-f="ed" title="Editar observação e pendências">${esc(x.nome)}</button>
@@ -933,7 +933,7 @@ $('#fq').addEventListener('input',renderFin);
 $('#fref').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(b){fref=+b.dataset.mv>0?nextRef(fref):prevRef(fref);renderFin()}});
 $('#fres').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){fresp=b.dataset.r;renderFin()}});
 $('#fpend').addEventListener('change',e=>{fpend=e.target.checked;renderFin()});
-$('#flist').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;const id=b.closest('.fl').dataset.id;b.dataset.f==='ok'?finOk(id):openFin(finC.find(f=>f.id===id))});
+$('#flist').addEventListener('click',e=>{const n=e.target.closest('[data-ren]');if(n){openNome(n.dataset.ren,true);return}const b=e.target.closest('[data-f]');if(!b)return;const id=b.closest('.fl').dataset.id;b.dataset.f==='ok'?finOk(id):openFin(finC.find(f=>f.id===id))});
 
 // editar a linha, ou pôr mais um condomínio no controle
 function openFin(f){
@@ -999,7 +999,7 @@ $('#fcl').addEventListener('click',e=>{
   if(b.dataset.cp)copy(b.dataset.cp);
   else if(b.dataset.x)openConta(finX.find(x=>x.id===b.dataset.x));
   else if(b.dataset.a==='add')openConta(null,g);
-  else if(b.dataset.a==='ren'){fgr=g;$('#gfrm').grupo.value=g;$('#gdlg').showModal()}
+  else if(b.dataset.a==='ren')openNome(g,false);
 });
 // aceita 1.234,56 e 1234.56
 const lerValor=v=>{v=v.replace(/[R$\s]/g,'');if(v==='')return null;return Number(v.includes(',')?v.replace(/\./g,'').replace(',','.'):/^\d{1,3}(\.\d{3})+$/.test(v)?v.replace(/\./g,''):v)};
@@ -1016,10 +1016,21 @@ $('#xdel').addEventListener('click',()=>{
   const d=$('#ask');d.returnValue='';d.showModal();
   d.onclose=async()=>{if(d.returnValue!=='y')return;await S.remove('fin_contas',c.id);await load();finSalvo('Excluído')};
 });
+// renomear um quadro do controle (quadro=true) ou uma tabela de contas; nome que já existe junta os dois
+function openNome(n,quadro){
+  fgr=n;fgq=quadro;$('#gt').textContent=quadro?'Renomear quadro':'Mudar título';$('#gl').textContent=quadro?'Nome do quadro':'Título da tabela';
+  const i=$('#gfrm').grupo;i.maxLength=quadro?40:120;i.value=n;avisaNome();$('#gdlg').showModal();
+}
+function avisaNome(){const g=$('#gfrm').grupo.value.trim(),ha=g!==fgr&&(fgq?finC.some(f=>f.responsavel===g):finX.some(x=>x.grupo===g));
+  $('#gav').textContent=ha?'Já existe '+(fgq?'um quadro':'uma tabela')+' com esse nome. Ao salvar, os dois ficam juntos.':''}
+$('#gfrm').grupo.addEventListener('input',avisaNome);
 $('#gc').addEventListener('click',()=>$('#gdlg').close());
 $('#gfrm').addEventListener('submit',async e=>{
   e.preventDefault();const g=e.target.grupo.value.trim();if(!g)return;
-  if(g!==fgr)for(const x of finX.filter(y=>y.grupo===fgr)){const r={...x,grupo:g};delete r._local;await S.save('fin_contas',r)}
+  if(g!==fgr&&fgq){
+    for(const f of finC.filter(y=>y.responsavel===fgr)){const r={...f,responsavel:g};delete r._local;await S.save('fin_condominios',r)}
+    if(fresp===fgr)fresp=g;
+  }else if(g!==fgr)for(const x of finX.filter(y=>y.grupo===fgr)){const r={...x,grupo:g};delete r._local;await S.save('fin_contas',r)}
   $('#gdlg').close();await load();finSalvo('Salvo');
 });
 
