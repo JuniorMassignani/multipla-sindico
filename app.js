@@ -764,7 +764,7 @@ function cabec(doc,lg,titulo){
 function rodape(doc){
   const n=doc.getNumberOfPages();
   for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('courier','normal');doc.setFontSize(7.5);doc.setTextColor(0);
-    doc.text('Emitido em '+agora()+(me&&me.nome?' por '+me.nome:'')+' - Múltipla Síndico',14,289);doc.text(i+' de '+n,196,289,{align:'right'})}
+    doc.text('Emitido em '+agora()+(me&&me.nome?' por '+me.nome:'')+' - Múltipla Pro',14,289);doc.text(i+' de '+n,196,289,{align:'right'})}
 }
 function caixa(doc,y,linhas){
   const h=6+linhas.length*5.5;doc.setLineWidth(.3);doc.rect(14,y,182,h);
