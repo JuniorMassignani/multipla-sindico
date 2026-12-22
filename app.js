@@ -106,11 +106,24 @@ $('#list').addEventListener('click',e=>{
 let tab=localStorage.getItem('ms.tab')||'cad';if(tab==='rel')tab=localStorage.getItem('ms.rt')==='lei'?'rell':'relm';
 function showTab(t){
   tab=t;localStorage.setItem('ms.tab',t);
-  for(const b of document.querySelectorAll('nav .tab'))b.classList.toggle('on',b.dataset.tab===t);
+  for(const b of document.querySelectorAll('nav .tab')){const on=b.dataset.tab===t;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');if(on)$('#sec').textContent=b.textContent.trim()}
   $('#cadv').hidden=t!=='cad';$('#manv').hidden=t!=='man';$('#leiv').hidden=t!=='lei';$('#relv').hidden=t!=='relm'&&t!=='rell';
   if(t==='relm'||t==='rell')try{renderRel()}catch(e){}
 }
-for(const b of document.querySelectorAll('nav .tab'))b.addEventListener('click',()=>showTab(b.dataset.tab));
+for(const b of document.querySelectorAll('nav .tab'))b.addEventListener('click',()=>{showTab(b.dataset.tab);scrollTo(0,0)});
+// menu lateral: fixo no computador; no celular abre pelos três tracinhos e some depois da escolha
+const navCel=matchMedia('(max-width:899px)');
+function menu(on){
+  on=!!on&&navCel.matches;const era=document.body.classList.contains('menu');
+  document.body.classList.toggle('menu',on);$('#navbg').hidden=!on;$('#menub').setAttribute('aria-expanded',on);
+  $('#app').inert=on;document.querySelector('header').inert=on;
+  if(on)($('nav .tab.on')||$('#navx')).focus({preventScroll:true});else if(era)$('#menub').focus({preventScroll:true});
+}
+$('#menub').addEventListener('click',()=>menu(true));
+$('#navbg').addEventListener('click',()=>menu(false));
+$('#nav').addEventListener('click',e=>{if(e.target.closest('button'))menu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
+navCel.addEventListener('change',()=>menu(false));
 showTab(tab);
 
 // ---------- Manutenções ----------
@@ -880,7 +893,7 @@ function setMode(s){
   $('#lf').pass.autocomplete=s?'new-password':'current-password';
 }
 $('#lsw').addEventListener('click',()=>setMode(!signup));
-function screen(n){for(const id of ['login','wait','app'])$('#'+id).hidden=id!==n;$('#who').hidden=n!=='app';$('#nav').hidden=n!=='app'}
+function screen(n){for(const id of ['login','wait','app'])$('#'+id).hidden=id!==n;const on=n==='app';for(const id of ['who','nav','menub','sec'])$('#'+id).hidden=!on;document.body.classList.toggle('comnav',on);if(!on)menu(false)}
 
 async function checkMe(session){
   const cached=JSON.parse(localStorage.getItem('ms.me')||'null');
