@@ -26,7 +26,7 @@ function ficha(c){
 }
 
 // permissões da pessoa (Equipe): abas visíveis e condomínios liberados (admin vê tudo)
-const ABAS=['cad','man','lei','relm','rell'];
+const ABAS=['cad','man','relm','lei','rell'];
 // 'rel' era a aba única de Relatórios: quem tinha ela continua vendo as duas novas
 const expAbas=a=>a?a.flatMap(t=>t==='rel'?['relm','rell']:[t]):a;
 const minhasAbas=()=>!me||me.admin||!me.abas||!me.abas.length?ABAS:ABAS.filter(t=>expAbas(me.abas).includes(t));
