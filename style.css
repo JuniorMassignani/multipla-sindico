@@ -157,7 +157,6 @@ h3[tabindex]:focus{outline:none}
 .plist{display:grid;gap:4px;max-height:40vh;overflow:auto;border:1.5px solid var(--line);border-radius:10px;padding:6px 10px}
 .plist label.chk{font-weight:500;font-size:14px}
 .plist.off{opacity:.45;pointer-events:none}
-.ptodos{font-weight:700}
 #perm{max-width:560px}
 .wrow{display:flex;gap:8px;align-items:center}
 .wrow input{flex:1;min-width:0}
@@ -208,3 +207,8 @@ h3[tabindex]:focus{outline:none}
 
 .okm{margin:0;font-weight:600;color:#0a6b32}.okm:empty{display:none}
 @media (prefers-color-scheme:dark){.okm{color:#7ddc9f}}
+
+#perfs,#pfed{max-width:560px}
+.tl{display:grid;gap:8px}
+.pick{display:grid;gap:8px}
+select:disabled{opacity:.7}

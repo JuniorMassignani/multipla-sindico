@@ -925,14 +925,14 @@ $('#nf').addEventListener('submit',async e=>{
   toast('Senha trocada.');
   const{data:{session}}=await S.sb.auth.getSession();showApp(session);
 });
-function screen(n){for(const id of ['login','nova','wait','app'])$('#'+id).hidden=id!==n;const on=n==='app';for(const id of ['who','nav','menub','sec'])$('#'+id).hidden=!on;document.body.classList.toggle('comnav',on);if(!on)menu(false)}
+function screen(n){for(const id of ['login','nova','comp','wait','app'])$('#'+id).hidden=id!==n;const on=n==='app';for(const id of ['who','nav','menub','sec'])$('#'+id).hidden=!on;document.body.classList.toggle('comnav',on);if(!on)menu(false)}
 
 async function checkMe(session){
   const cached=JSON.parse(localStorage.getItem('ms.me')||'null');
   if(!navigator.onLine&&cached&&cached.id===session.user.id)return cached;
-  const{data,error}=await S.sb.from('equipe').select('aprovado,admin,nome,funcao,abas,condos').eq('user_id',session.user.id).maybeSingle();
-  if(error)return cached&&cached.id===session.user.id?cached:{id:session.user.id,aprovado:false};
-  const r={id:session.user.id,aprovado:!!(data&&data.aprovado),admin:!!(data&&data.admin),nome:(data&&data.nome)||session.user.email||'',funcao:(data&&data.funcao)||'',abas:(data&&data.abas)||null,condos:(data&&data.condos)||null};
+  const{data,error}=await S.sb.rpc('meu_acesso');
+  if(error)return cached&&cached.id===session.user.id?cached:{id:session.user.id,aprovado:false,falhou:true};
+  const d=data||{},r={...d,id:session.user.id,aprovado:!!d.aprovado,admin:!!d.admin,nome:d.nome||session.user.email||'',funcao:d.funcao||'',semNome:!d.nome};
   localStorage.setItem('ms.me',JSON.stringify(r));return r;
 }
 async function showApp(session){
@@ -940,8 +940,16 @@ async function showApp(session){
   if(!session){novaSenha=false;screen('login');return}
   if(novaSenha){$('#ne').textContent='Conta: '+session.user.email;$('#nu').value=session.user.email;screen('nova');return}
   me=await checkMe(session);
-  if(!me.aprovado){screen('wait');return}
-  screen('app');$('#teamb').hidden=!me.admin;aplicaPerm();
+  if(!me.aprovado){
+    // conta nova: nome, função e local de trabalho antes de esperar a aprovação
+    if(!me.falhou&&!me.perfil&&(me.semNome||!me.funcao||!me.local_id)){
+      if(!$('#comp').hidden)return; // já está preenchendo
+      const f=$('#cf');f.nome.value=me.semNome?'':me.nome;f.funcao.value=me.funcao;
+      screen('comp');await carregaLocais();f.local.innerHTML=opLocais(me.local_id);return;
+    }
+    screen('wait');return;
+  }
+  screen('app');$('#teamb').hidden=!me.admin&&!me.gestor;aplicaPerm();
   // mudou a lista de condomínios liberados: baixa tudo de novo
   const sig=JSON.stringify(me.admin?null:me.condos);
   if(localStorage.getItem('ms.perm')!==sig&&navigator.onLine){localStorage.setItem('ms.perm',sig);await load();showSync();await S.resync();await load();return}
@@ -973,12 +981,42 @@ async function logout(){
   if(await S.pending()){toast('Ainda há dados para enviar. Conecte-se antes de sair.');return}
   await S.sb.auth.signOut({scope:'local'});localStorage.removeItem('ms.me');await S.clearLocal();location.reload();
 }
+// Empresa/condomínio: a lista traz só os nomes e exige login
+let locais=[];
+async function carregaLocais(){const{data}=await S.sb.rpc('locais');if(data){const n=x=>/^\d/.test(x.nome);locais=data.sort((a,b)=>n(a)-n(b)||a.nome.localeCompare(b.nome,'pt-BR'))}}
+const opLocais=sel=>'<option value="">Escolha</option>'+locais.map(l=>`<option value="${esc(l.id)}"${l.id===sel?' selected':''}>${esc(l.nome)}</option>`).join('');
+// Devolve a mensagem de erro, ou vazio se salvou. Função e local vão nulos quando a pessoa não pode mudar.
+async function salvaDados(nome,funcao,local){
+  if(!nome.includes(' '))return'Digite seu nome completo.';
+  if(funcao==='')return'Escolha sua função.';
+  if(local==='')return'Escolha a empresa ou o condomínio onde você trabalha.';
+  if(!navigator.onLine)return'Para salvar é preciso internet.';
+  const{error}=await S.sb.rpc('salvar_meus_dados',{p_nome:nome,p_funcao:funcao,p_local:local});
+  return error?'Não foi possível salvar agora. Tente de novo.':'';
+}
+const limpaNome=v=>v.trim().replace(/\s+/g,' ');
+$('#cf').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,b=$('#cgo');b.disabled=true;
+  const m=await salvaDados(limpaNome(f.nome.value),f.funcao.value,f.local.value);b.disabled=false;$('#cerr').textContent=m;
+  if(!m){const{data:{session}}=await S.sb.auth.getSession();showApp(session)}
+});
+$('#cout').addEventListener('click',logout);
 // Minha conta: dados da pessoa, nova senha e exclusão da própria conta (exigência da Google Play)
 const FUNCOES={sindico:'Síndico(a)',administrador:'Administrador(a)',colaborador:'Colaborador(a)'};
+// Com perfil, função e local valem acesso: só quem dá permissões muda
+function contaDados(){
+  const f=$('#contaf'),l=$('#contal'),m=me||{},preso=!!m.perfil&&!m.admin;
+  for(const o of f.querySelectorAll('[data-x]'))o.remove();
+  const fixo=m.admin?'Adm Master':m.perfil;
+  if(fixo){f.insertAdjacentHTML('beforeend',`<option data-x value="*">${esc(fixo)}</option>`);f.value='*'}else f.value=m.funcao||'';
+  f.disabled=!!fixo;l.disabled=true;l.innerHTML=`<option value="${esc(m.local_id||'')}">${esc(m.local||'Escolha')}</option>`;
+  $('#contapf').textContent=preso?'Para mudar a função, a empresa ou o condomínio, fale com quem dá as permissões.':'O e-mail é o do seu cadastro.';
+  if(!preso)carregaLocais().then(()=>{if(locais.length){l.innerHTML=opLocais(m.local_id);l.disabled=false}});
+}
 async function abreConta(){
   const s=S.savedSession(),n=await S.pending();
   const em=s?s.user.email:'';
-  $('#contae').value=em;$('#contan').value=me&&me.nome!==em?me.nome||'':'';$('#contaf').value=(me&&me.funcao)||'';
+  $('#contae').value=em;$('#contan').value=me&&me.nome!==em?me.nome||'':'';contaDados();
   for(const id of ['contaperr','contarerr','contarok'])$('#'+id).textContent='';
   $('#contac').value='';$('#contax').disabled=true;$('#contaerr').textContent='';
   $('#contap').hidden=!n;$('#contap').textContent='Há dados neste aparelho que ainda não foram enviados. Se excluir agora, eles serão perdidos.';
@@ -988,13 +1026,11 @@ $('#contab').addEventListener('click',abreConta);
 $('#wconta').addEventListener('click',abreConta);
 $('#contan').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#contas').click()}});
 $('#contas').addEventListener('click',async()=>{
-  const err=$('#contaperr'),b=$('#contas'),nome=$('#contan').value.trim().replace(/\s+/g,' '),funcao=$('#contaf').value;err.textContent='';
-  if(!nome.includes(' ')){err.textContent='Digite seu nome completo.';return}
-  if(!funcao){err.textContent='Escolha sua função.';return}
-  if(!navigator.onLine){err.textContent='Para salvar é preciso internet.';return}
-  b.disabled=true;const{error}=await S.sb.rpc('salvar_meus_dados',{p_nome:nome,p_funcao:funcao});b.disabled=false;
-  if(error){err.textContent='Não foi possível salvar agora. Tente de novo.';return}
-  Object.assign(me,{nome,funcao});localStorage.setItem('ms.me',JSON.stringify(me));$('#contan').value=nome;toast('Dados salvos.');
+  const err=$('#contaperr'),b=$('#contas'),nome=limpaNome($('#contan').value),fs=$('#contaf'),ls=$('#contal');
+  b.disabled=true;err.textContent=await salvaDados(nome,fs.disabled?null:fs.value,ls.disabled?null:ls.value);b.disabled=false;
+  if(err.textContent)return;
+  Object.assign(me,{nome,semNome:false},fs.disabled?{}:{funcao:fs.value},ls.disabled?{}:{local_id:ls.value,local:ls.selectedOptions[0].textContent});
+  localStorage.setItem('ms.me',JSON.stringify(me));$('#contan').value=nome;toast('Dados salvos.');
 });
 $('#contar').addEventListener('click',async()=>{
   const b=$('#contar'),em=$('#contae').value;$('#contarok').textContent='';b.disabled=true;
@@ -1018,52 +1054,129 @@ S.sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_IN'||ev==='SIGNED_OU
 
 // Equipe (só admin)
 const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras'};
-let teamRows=[],pu=null,psel=new Set();
-const resumo=u=>u.admin?'Administrador: vê tudo':!u.aprovado?'Aguardando aprovação':
-  'Abas: '+(u.abas&&u.abas.length?ABAS.filter(t=>expAbas(u.abas).includes(t)).map(t=>ABN[t]).join(', '):'todas')+' · Condomínios: '+(u.condos?u.condos.length:'todos');
+let teamRows=[],perfis=[],pu=null,pfe=null;
+const nomePerfil=u=>u.admin?'Adm Master':(perfis.find(p=>p.id===u.perfil_id)||{}).nome||'';
+const nomeLocal=id=>(locais.find(l=>l.id===id)||{}).nome||'';
+const quem=u=>u.nome&&u.nome!==u.email?u.nome+' · '+u.email:u.email;
+const txAbas=a=>ABAS.filter(t=>expAbas(a).includes(t)).map(t=>ABN[t]).join(', ');
+const txCondos=p=>p.condos_modo==='todos'?'todos':p.condos_modo==='local'?'só onde a pessoa trabalha':p.condos.length+(p.condos.length===1?' escolhido':' escolhidos');
+function resumo(u){
+  if(!u.aprovado)return(u.perfil_id||u.admin?'Bloqueado':'Aguardando aprovação')+(u.funcao&&!u.perfil_id?' · Função: '+FUNCOES[u.funcao]:'');
+  if(u.admin)return'Adm Master: vê tudo';
+  const p=perfis.find(x=>x.id===u.perfil_id);
+  if(!p)return'Sem perfil (acesso antigo) · Abas: '+(u.abas&&u.abas.length?txAbas(u.abas):'todas')+' · Condomínios: '+(u.condos?u.condos.length:'todos');
+  return p.nome+' · Condomínios: '+(u.condos?u.condos.length+(u.condos.length===1?' escolhido':' escolhidos')+' para a pessoa':txCondos(p))+(u.gestor?' · Pode dar permissões':'');
+}
 async function team(){
-  const{data,error}=await S.sb.from('equipe').select('*').order('created_at');
-  if(error){$('#tl').textContent='Não foi possível carregar (precisa de internet).';return}
-  teamRows=data;
-  $('#tl').innerHTML=data.map(u=>`<div class="tm" data-id="${esc(u.user_id)}"><span>${esc(u.nome&&u.nome!==u.email?u.nome+' · '+u.email:u.email)}<em>${u.funcao?esc(FUNCOES[u.funcao]||u.funcao)+' · ':''}${esc(resumo(u))}</em></span>${u.user_id===me.id?'':`${u.aprovado&&!u.admin?'<button type="button" data-pm="1">Permissões</button>':''}<button type="button" class="${u.aprovado?'':'pri'}" data-ap="${u.aprovado?0:1}">${u.aprovado?'Bloquear':'Aprovar'}</button>`}</div>`).join('');
+  const[a,b]=await Promise.all([S.sb.from('equipe').select('*').order('created_at'),S.sb.from('perfis').select('*').order('created_at').order('nome'),carregaLocais()]);
+  if(a.error||b.error){$('#tl').textContent='Não foi possível carregar (precisa de internet).';return}
+  teamRows=a.data;perfis=b.data;
+  // quem delega não mexe em Adm Master nem em quem também delega
+  const mexe=u=>u.user_id!==me.id&&(me.admin||(!u.admin&&!u.gestor));
+  $('#tl').innerHTML=teamRows.map(u=>`<div class="tm" data-id="${esc(u.user_id)}"><span>${esc(quem(u))}${u.user_id===me.id?' (você)':''}<em>${esc(nomeLocal(u.local_id)||'Sem empresa/condomínio')}</em><em>${esc(resumo(u))}</em></span>${!mexe(u)?'':u.aprovado?'<button type="button" data-pm="1">Permissões</button><button type="button" data-bl="1">Bloquear</button>':'<button type="button" class="pri" data-pm="1">Aprovar</button>'}</div>`).join('');
 }
-$('#teamb').addEventListener('click',async()=>{$('#tl').textContent='Carregando...';$('#team').showModal();team()});
-$('#tl').addEventListener('click',async e=>{
-  const p=e.target.closest('button[data-pm]');if(p){openPerm(teamRows.find(u=>u.user_id===p.closest('.tm').dataset.id));return}
-  const b=e.target.closest('button[data-ap]');if(!b)return;
-  const u=teamRows.find(x=>x.user_id===b.closest('.tm').dataset.id);
-  // aprovar passa pela escolha dos condomínios: sem isso a pessoa nova veria todos
-  if(b.dataset.ap==='1'&&!u.admin){openPerm(u);return}
-  const{error}=await S.sb.from('equipe').update({aprovado:b.dataset.ap==='1'}).eq('user_id',u.user_id);
-  if(error)toast('Não foi possível alterar');else team();
+$('#teamb').addEventListener('click',()=>{
+  $('#tl').textContent='Carregando...';$('#perfb').hidden=!me.admin;
+  $('#teamp').textContent=me.admin?'Ao aprovar, você escolhe o perfil e os condomínios da pessoa.':'Pessoas de '+(me.local||'seu local de trabalho')+'.';
+  $('#team').showModal();team();
 });
+const ERROS=[[/acima do seu/,'Você só pode dar acesso a abas e condomínios que você também tem.'],[/escolha o local/,'Escolha a empresa ou o condomínio.'],[/escolha o perfil/,'Escolha o perfil de acesso.'],[/escolha os cond/,'Marque pelo menos um condomínio.'],[/sem permissao/,'Você não tem permissão para mudar o acesso desta pessoa.']];
+const erroAcesso=e=>(ERROS.find(([r])=>r.test(e.message))||[0,'Não foi possível salvar (precisa de internet).'])[1];
+$('#tl').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const u=teamRows.find(x=>x.user_id===b.closest('.tm').dataset.id);
+  if(b.dataset.pm){openPerm(u);return}
+  b.disabled=true;
+  const{error}=await S.sb.rpc('definir_acesso',{p_user:u.user_id,p_aprovado:false,p_perfil:null,p_condos:null,p_local:u.local_id,p_master:false,p_gestor:false});
+  b.disabled=false;if(error)toast(erroAcesso(error),3000);else team();
+});
+
+// lista de condomínios com busca, usada no perfil e na pessoa
+function escolhe(el){
+  let sel=new Set();
+  el.innerHTML='<input type="search" placeholder="Buscar condomínio" aria-label="Buscar condomínio" autocomplete="off"><div class="plist"></div><p class="muted"></p>';
+  const[q,lista,n]=el.children;
+  const draw=()=>{
+    const t=semAc(q.value).trim().toLowerCase(),all=[...condos].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+    lista.innerHTML=all.filter(c=>!t||semAc(c.nome).toLowerCase().includes(t)).map(c=>`<label class="chk"><input type="checkbox" data-c="${esc(c.id)}" ${sel.has(c.id)?'checked':''}> ${esc(c.nome)}</label>`).join('')||'<p class="muted">Nada encontrado.</p>';
+    n.textContent=sel.size+' de '+all.length+' selecionados.';
+  };
+  q.addEventListener('input',draw);
+  q.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
+  lista.addEventListener('change',e=>{const i=e.target.closest('[data-c]');if(!i)return;i.checked?sel.add(i.dataset.c):sel.delete(i.dataset.c);n.textContent=sel.size+' de '+condos.length+' selecionados.'});
+  // condomínio excluído sai da escolha
+  return{set(ids){sel=new Set((ids||[]).filter(id=>condos.some(c=>c.id===id)));q.value='';draw()},get:()=>[...sel]};
+}
+const pickPessoa=escolhe($('#ppick')),pickPerfil=escolhe($('#pfpick'));
+
 function openPerm(u){
-  if(!u)return;pu=u;const f=$('#pfrm');
-  $('#pe').textContent=u.nome&&u.nome!==u.email?u.nome+' · '+u.email:u.email;$('#perr').textContent='';$('#pq').value='';
-  for(const el of f.querySelectorAll('[name=aba]'))el.checked=!u.abas||!u.abas.length||expAbas(u.abas).includes(el.value);
+  if(!u)return;pu=u;const f=$('#pfrm');$('#perr').textContent='';
+  $('#pe').textContent=quem(u)+(u.funcao&&!u.perfil_id?' · Função informada: '+FUNCOES[u.funcao]:'');
   $('#pt').textContent=u.aprovado?'Permissões':'Aprovar acesso';$('#pok').textContent=u.aprovado?'Salvar':'Aprovar';
-  $('#ptodos').checked=u.aprovado&&!u.condos;psel=new Set(u.condos||[]);drawPerm();$('#perm').showModal();
+  $('#pl').innerHTML=opLocais(u.local_id);$('#pl').disabled=!me.admin;
+  // quem delega só vê perfis que cabem no próprio acesso (o banco confere de novo)
+  const cabe=perfis.filter(p=>me.admin||(p.abas.every(a=>me.abas.includes(a))&&(!me.condos||p.condos_modo==='local'&&me.condos.includes(u.local_id)||p.condos_modo==='lista'&&p.condos.every(c=>me.condos.includes(c)))));
+  const ini=u.admin?'master':u.perfil_id||(perfis.find(p=>p.fixo&&p.fixo===u.funcao)||{}).id||'';
+  $('#pp').innerHTML='<option value="">Escolha</option>'+cabe.map(p=>`<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')+(me.admin?'<option value="master">Adm Master</option>':'');
+  $('#pp').value=ini;if($('#pp').selectedIndex<0)$('#pp').value='';
+  f.pc.value=u.condos?'lista':'perfil';pickPessoa.set(u.condos);$('#pg').checked=!!u.gestor;
+  permUI();$('#perm').showModal();
 }
-function drawPerm(){
-  const q=semAc($('#pq').value).trim().toLowerCase(),todos=$('#ptodos').checked;
-  const all=[...condos].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
-  $('#plist').classList.toggle('off',todos);$('#pq').disabled=todos;
-  $('#plist').innerHTML=all.filter(c=>!q||semAc(c.nome).toLowerCase().includes(q)).map(c=>`<label class="chk"><input type="checkbox" data-c="${esc(c.id)}" ${todos||psel.has(c.id)?'checked':''}> ${esc(c.nome)}</label>`).join('')||'<p class="muted">Nada encontrado.</p>';
-  $('#pcount').textContent=todos?'Todos os '+all.length+' condomínios.':psel.size+' de '+all.length+' condomínios selecionados.';
+function permUI(){
+  const v=$('#pp').value,p=perfis.find(x=>x.id===v);
+  $('#pd').textContent=v==='master'?'Vê todas as abas e todos os condomínios, cria perfis e pode escolher outros Adm Master.':p?'Abas: '+txAbas(p.abas)+'. Condomínios: '+txCondos(p)+'.':'';
+  $('#pcf').hidden=v==='master';$('#pgf').hidden=v==='master'||!me.admin;$('#ppick').hidden=$('#pfrm').pc.value!=='lista';
 }
-$('#ptodos').addEventListener('change',()=>{if(!$('#ptodos').checked&&!psel.size)psel=new Set();drawPerm()});
-$('#pq').addEventListener('input',drawPerm);
-$('#plist').addEventListener('change',e=>{const i=e.target.closest('[data-c]');if(!i)return;if(i.checked)psel.add(i.dataset.c);else psel.delete(i.dataset.c);drawPerm()});
+$('#pp').addEventListener('change',permUI);
+$('#pcf').addEventListener('change',permUI);
 $('#pcancel').addEventListener('click',()=>$('#perm').close());
 $('#pok').addEventListener('click',async()=>{
-  if(!pu)return;const ab=[...$('#pfrm').querySelectorAll('[name=aba]:checked')].map(x=>x.value);
-  if(!ab.length){$('#perr').textContent='Marque pelo menos uma aba.';return}
-  const todos=$('#ptodos').checked;
-  if(!todos&&!psel.size){$('#perr').textContent='Marque pelo menos um condomínio ou "Todos".';return}
-  const upd={abas:ab.length===ABAS.length?null:ab,condos:todos?null:[...psel],aprovado:true};
-  const{error}=await S.sb.from('equipe').update(upd).eq('user_id',pu.user_id);
-  if(error){$('#perr').textContent='Não foi possível salvar (precisa de internet).';return}
-  $('#perm').close();toast(pu.aprovado?'Permissões salvas. Valem quando a pessoa abrir o app de novo.':'Acesso aprovado.');team();
+  if(!pu)return;const v=$('#pp').value,err=$('#perr'),master=v==='master',local=$('#pl').value||null,b=$('#pok');err.textContent='';
+  if(!v){err.textContent='Escolha o perfil de acesso.';return}
+  const lista=!master&&$('#pfrm').pc.value==='lista'?pickPessoa.get():null,gestor=!master&&me.admin&&$('#pg').checked,p=perfis.find(x=>x.id===v);
+  if(lista&&!lista.length){err.textContent='Marque pelo menos um condomínio.';return}
+  if(!local&&!master&&(gestor||(!lista&&p.condos_modo==='local'))){err.textContent='Escolha a empresa ou o condomínio onde a pessoa trabalha.';return}
+  b.disabled=true;
+  const{error}=await S.sb.rpc('definir_acesso',{p_user:pu.user_id,p_aprovado:true,p_perfil:master?null:v,p_condos:lista,p_local:local,p_master:master,p_gestor:gestor});
+  b.disabled=false;if(error){err.textContent=erroAcesso(error);return}
+  $('#perm').close();toast(pu.aprovado?'Permissões salvas. Valem quando a pessoa abrir o app de novo.':'Acesso aprovado.',3000);team();
+});
+
+// Perfis de acesso (só Adm Master)
+function drawPerfis(){
+  $('#pfl').innerHTML=perfis.map(p=>{const n=teamRows.filter(u=>u.perfil_id===p.id&&!u.admin).length;return`<div class="tm" data-id="${esc(p.id)}"><span>${esc(p.nome)}<em>Abas: ${esc(txAbas(p.abas))}</em><em>Condomínios: ${esc(txCondos(p))} · ${n===1?'1 pessoa':n+' pessoas'}</em></span><button type="button">Editar</button></div>`}).join('');
+}
+$('#perfb').addEventListener('click',()=>{drawPerfis();$('#perfs').showModal()});
+$('#pfl').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openPerfil(perfis.find(p=>p.id===b.closest('.tm').dataset.id))});
+$('#pfn').addEventListener('click',()=>openPerfil(null));
+function openPerfil(p){
+  pfe=p;const f=$('#pff');$('#pferr').textContent='';$('#pft').textContent=p?'Editar perfil':'Novo perfil';
+  f.nome.value=p?p.nome:'';for(const i of f.querySelectorAll('[name=aba]'))i.checked=!!p&&p.abas.includes(i.value);
+  f.modo.value=p?p.condos_modo:'local';pickPerfil.set(p&&p.condos);$('#pfpick').hidden=f.modo.value!=='lista';
+  $('#pfdel').hidden=!p||!!p.fixo;$('#pfed').showModal();
+}
+$('#pff').addEventListener('change',()=>{$('#pfpick').hidden=$('#pff').modo.value!=='lista'});
+$('#pff').nome.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
+$('#pfcancel').addEventListener('click',()=>$('#pfed').close());
+$('#pfok').addEventListener('click',async()=>{
+  const f=$('#pff'),err=$('#pferr'),b=$('#pfok'),nome=f.nome.value.trim(),abas=[...f.querySelectorAll('[name=aba]:checked')].map(x=>x.value),modo=f.modo.value,lista=modo==='lista'?pickPerfil.get():[];err.textContent='';
+  if(nome.length<2){err.textContent='Digite o nome do perfil.';return}
+  if(!abas.length){err.textContent='Marque pelo menos uma aba.';return}
+  if(modo==='lista'&&!lista.length){err.textContent='Marque pelo menos um condomínio.';return}
+  const o={nome,abas,condos_modo:modo,condos:lista},q=S.sb.from('perfis');
+  b.disabled=true;const{error}=await(pfe?q.update(o).eq('id',pfe.id):q.insert(o));b.disabled=false;
+  if(error){err.textContent=error.code==='23505'?'Já existe um perfil com esse nome.':'Não foi possível salvar (precisa de internet).';return}
+  $('#pfed').close();toast('Perfil salvo.');await team();drawPerfis();
+});
+$('#pfdel').addEventListener('click',async()=>{
+  const err=$('#pferr'),p=pfe;err.textContent='';
+  if(teamRows.some(u=>u.perfil_id===p.id)){err.textContent='Há pessoas com este perfil. Troque o perfil delas antes de excluir.';return}
+  $('#askt').textContent='Excluir perfil?';$('#askp').textContent='O perfil '+p.nome+' será removido.';
+  const d=$('#ask');d.returnValue='';d.showModal();
+  d.onclose=async()=>{if(d.returnValue!=='y')return;
+    const{error}=await S.sb.from('perfis').delete().eq('id',p.id);
+    if(error){err.textContent=error.code==='23503'?'Há pessoas com este perfil. Troque o perfil delas antes de excluir.':'Não foi possível excluir (precisa de internet).';return}
+    $('#pfed').close();toast('Excluído');await team();drawPerfis()};
 });
 
 if('serviceWorker' in navigator&&location.protocol==='https:'){
