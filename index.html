@@ -17,6 +17,7 @@
 <h1>Múltipla<small>SÍNDICO</small></h1>
 <div class="who" id="who" hidden>
 <span id="sync" class="sync" role="status"></span>
+<button type="button" id="contab" class="ghost">Minha conta</button>
 <button type="button" id="logout" class="ghost">Sair</button>
 </div>
 </div>
@@ -33,6 +34,7 @@
 <div class="err" id="lerr"></div>
 <button class="pri" type="submit" id="lgo">Entrar</button>
 <button type="button" id="lsw">Criar conta</button>
+<a class="lk" href="privacidade.html">Política de privacidade</a>
 </form>
 </section>
 
@@ -42,6 +44,7 @@
 <p class="muted">Sua conta foi criada. O administrador da Múltipla precisa aprovar seu acesso. Depois disso, é só abrir o app de novo.</p>
 <button type="button" id="wre" class="pri">Verificar de novo</button>
 <button type="button" id="wout">Sair</button>
+<button type="button" id="wconta">Minha conta</button>
 </div>
 </section>
 
@@ -114,8 +117,22 @@
 
 <dialog id="team"><form method="dialog" class="pad">
 <h3>Equipe</h3>
-<p class="muted">Aprove quem pode ver e lançar dados. Até 5 pessoas.</p>
+<p class="muted">Ao aprovar, você escolhe as abas e os condomínios que a pessoa vê.</p>
 <div id="tl"></div>
+<div class="row"><button value="n">Fechar</button></div>
+</form></dialog>
+
+<dialog id="conta"><form method="dialog" class="pad">
+<h3 id="contat" tabindex="-1" autofocus>Minha conta</h3>
+<p class="muted" id="contae"></p>
+<a class="lk" href="privacidade.html">Política de privacidade</a>
+<fieldset class="linit"><legend>Excluir minha conta</legend>
+<p class="muted">Apaga seu login e seu acesso. As manutenções e leituras que você registrou continuam no condomínio.</p>
+<p class="err" id="contap" hidden></p>
+<label>Digite EXCLUIR para confirmar<input id="contac" autocomplete="off" autocapitalize="characters"></label>
+<button type="button" id="contax" class="danger" disabled>Excluir minha conta</button>
+</fieldset>
+<div class="err" id="contaerr" role="alert"></div>
 <div class="row"><button value="n">Fechar</button></div>
 </form></dialog>
 

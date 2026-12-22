@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Excluir conta · Múltipla Síndico</title>
+<meta name="theme-color" content="#0b63ad">
+<link rel="icon" href="icons/app.svg?v=2" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><img class="logo" src="icons/logo.svg" alt=""><h1>Múltipla<small>SÍNDICO</small></h1></div></div></header>
+<main><div class="doc">
+<h2>Excluir conta do Múltipla Síndico</h2>
+<p>Entre com o e-mail e a senha da conta que você quer apagar. Não é preciso ter o app instalado.</p>
+<p><b>O que é apagado:</b> seu login, seu e-mail, seu nome e suas permissões, na hora.</p>
+<p><b>O que continua:</b> as manutenções, leituras e fotos do condomínio, que fazem parte do histórico dele.</p>
+<form id="xf" class="card">
+<label>E-mail<input name="email" type="email" autocomplete="username" required></label>
+<label>Senha<input name="pass" type="password" autocomplete="current-password" required></label>
+<label class="chk"><input type="checkbox" name="ok" required> Entendo que a exclusão não pode ser desfeita</label>
+<div class="err" id="xe" role="alert"></div>
+<button type="submit" class="danger">Excluir minha conta</button>
+</form>
+<div id="xok" class="card" role="status" hidden><p>Conta excluída.</p></div>
+<p><a href="privacidade.html">Política de privacidade</a></p>
+</div></main>
+<script src="vendor/supabase-2.120.1.js"></script>
+<script src="config.js"></script>
+<script>
+// Sessão só na memória: não mexe no login do app aberto neste aparelho.
+const sb = supabase.createClient(CONFIG.url, CONFIG.key, { auth: { persistSession: false, autoRefreshToken: false } });
+document.getElementById('xf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, err = document.getElementById('xe'), b = f.querySelector('button');
+  err.textContent = ''; b.disabled = true;
+  try {
+    const l = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.pass.value });
+    if (l.error) { err.textContent = /Invalid/i.test(l.error.message) ? 'E-mail ou senha incorretos.' : 'Não foi possível entrar. Tente de novo.'; return; }
+    const { error } = await sb.rpc('excluir_minha_conta');
+    if (error) { err.textContent = /ultimo_admin/.test(error.message) ? 'Esta é a única conta de administrador. Antes de excluir, outra pessoa precisa ser administradora.' : 'Não foi possível excluir agora. Tente de novo.'; return; }
+    f.hidden = true; document.getElementById('xok').hidden = false;
+  } finally { b.disabled = false; }
+});
+</script>
+</body>
+</html>

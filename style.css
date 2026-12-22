@@ -173,3 +173,8 @@ h3[tabindex]:focus{outline:none}
 .ulk{display:flex;gap:10px;align-items:end}
 .ulk .utot{flex:1}
 #uaddf:disabled{opacity:.45}
+.lk{color:var(--emd);font-size:15px;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+.doc{max-width:720px;margin:0 auto;padding:8px 0 40px}
+.doc h2{font-size:21px;line-height:1.2;margin:28px 0 6px}
+.doc p,.doc ul{margin:0 0 10px}
+.doc a{color:var(--emd)}
