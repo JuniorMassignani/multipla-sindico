@@ -65,10 +65,23 @@
 </form>
 </section>
 
+<section id="comp" class="login" hidden>
+<form id="cf" class="card">
+<h2>Complete seu cadastro</h2>
+<p class="muted">Com esses dados, quem administra o app aprova seu acesso.</p>
+<label>Nome completo<input name="nome" autocomplete="name" maxlength="120"></label>
+<label>Função<select name="funcao"><option value="">Escolha</option><option value="sindico">Síndico(a)</option><option value="administrador">Administrador(a)</option><option value="colaborador">Colaborador(a)</option></select></label>
+<label>Empresa/condomínio onde trabalha<select name="local"></select></label>
+<div class="err" id="cerr" role="alert"></div>
+<button class="pri" type="submit" id="cgo">Enviar</button>
+<button type="button" id="cout">Sair</button>
+</form>
+</section>
+
 <section id="wait" class="login" hidden>
 <div class="card">
 <h2>Aguardando aprovação</h2>
-<p class="muted">Sua conta foi criada. O administrador da Múltipla precisa aprovar seu acesso. Depois disso, é só abrir o app de novo.</p>
+<p class="muted">Sua conta foi criada. Quem administra o app precisa aprovar seu acesso. Depois disso, é só abrir o app de novo.</p>
 <button type="button" id="wre" class="pri">Verificar de novo</button>
 <button type="button" id="wout">Sair</button>
 <button type="button" id="wconta">Minha conta</button>
@@ -144,7 +157,8 @@
 
 <dialog id="team"><form method="dialog" class="pad">
 <h3>Equipe</h3>
-<p class="muted">Ao aprovar, você escolhe as abas e os condomínios que a pessoa vê.</p>
+<p class="muted" id="teamp"></p>
+<button type="button" id="perfb">Perfis de acesso</button>
 <div id="tl"></div>
 <div class="row"><button value="n">Fechar</button></div>
 </form></dialog>
@@ -153,8 +167,9 @@
 <h3 id="contat" tabindex="-1" autofocus>Minha conta</h3>
 <label>Nome completo<input id="contan" autocomplete="name" maxlength="120"></label>
 <label>Função<select id="contaf"><option value="">Escolha</option><option value="sindico">Síndico(a)</option><option value="administrador">Administrador(a)</option><option value="colaborador">Colaborador(a)</option></select></label>
+<label>Empresa/condomínio<select id="contal"></select></label>
 <label>E-mail<input id="contae" type="email" readonly></label>
-<p class="muted">É o e-mail do seu cadastro. A função é só informativa: não muda o que você pode ver no app.</p>
+<p class="muted" id="contapf"></p>
 <div class="err" id="contaperr" role="alert"></div>
 <button type="button" class="pri" id="contas">Salvar dados</button>
 <fieldset class="linit"><legend>Senha</legend>
@@ -176,17 +191,42 @@
 
 <dialog id="perm"><form id="pfrm" method="dialog" class="pad" novalidate>
 <h3 id="pt" tabindex="-1" autofocus>Permissões</h3><p class="muted" id="pe"></p>
+<label>Empresa/condomínio onde trabalha<select id="pl"></select></label>
+<label>Perfil de acesso<select id="pp"></select></label>
+<p class="muted" id="pd"></p>
+<fieldset class="linit" id="pcf"><legend>Condomínios que esta pessoa vê</legend>
+<label class="chk"><input type="radio" name="pc" value="perfil"> Os do perfil</label>
+<label class="chk"><input type="radio" name="pc" value="lista"> Escolher só para esta pessoa</label>
+<div class="pick" id="ppick"></div>
+</fieldset>
+<div id="pgf"><label class="chk"><input type="checkbox" id="pg"> Permitir que este usuário dê permissões</label>
+<p class="muted">Ele poderá aprovar, bloquear e mudar o acesso de quem é da mesma empresa ou condomínio, sem passar do próprio acesso.</p></div>
+<div class="err" id="perr" role="alert"></div>
+<div class="row"><span class="sp"></span><button type="button" id="pcancel">Cancelar</button><button class="pri" type="button" id="pok">Salvar</button></div>
+</form></dialog>
+
+<dialog id="perfs"><form method="dialog" class="pad">
+<h3 tabindex="-1" autofocus>Perfis de acesso</h3>
+<p class="muted">Cada perfil define as abas e os condomínios. A mudança vale para todas as pessoas que usam o perfil.</p>
+<div id="pfl" class="tl"></div>
+<button type="button" class="pri" id="pfn">+ Novo perfil</button>
+<div class="row"><button value="n">Fechar</button></div>
+</form></dialog>
+
+<dialog id="pfed"><form id="pff" method="dialog" class="pad" novalidate>
+<h3 id="pft" tabindex="-1" autofocus>Novo perfil</h3>
+<label>Nome do perfil<input name="nome" maxlength="60" autocomplete="off" placeholder="Ex.: Zeladoria"></label>
 <fieldset class="linit"><legend>Abas que aparecem</legend>
 <div class="pabas"><label class="chk"><input type="checkbox" name="aba" value="cad"> Cadastros</label><label class="chk"><input type="checkbox" name="aba" value="man"> Manutenções</label><label class="chk"><input type="checkbox" name="aba" value="relm"> Relatórios Manutenção</label><label class="chk"><input type="checkbox" name="aba" value="lei"> Leituras</label><label class="chk"><input type="checkbox" name="aba" value="rell"> Relatórios Leituras</label></div>
 </fieldset>
 <fieldset class="linit"><legend>Condomínios</legend>
-<label class="chk ptodos"><input type="checkbox" id="ptodos"> Todos (inclusive os que forem cadastrados depois)</label>
-<input id="pq" type="search" placeholder="Buscar condomínio" autocomplete="off">
-<div class="plist" id="plist"></div>
-<p class="muted" id="pcount"></p>
+<label class="chk"><input type="radio" name="modo" value="local"> Só onde a pessoa trabalha</label>
+<label class="chk"><input type="radio" name="modo" value="todos"> Todos, inclusive os que forem cadastrados depois</label>
+<label class="chk"><input type="radio" name="modo" value="lista"> Escolher condomínios</label>
+<div class="pick" id="pfpick"></div>
 </fieldset>
-<div class="err" id="perr"></div>
-<div class="row"><span class="sp"></span><button type="button" id="pcancel">Cancelar</button><button class="pri" type="button" id="pok">Salvar</button></div>
+<div class="err" id="pferr" role="alert"></div>
+<div class="row"><button type="button" class="danger" id="pfdel">Excluir</button><span class="sp"></span><button type="button" id="pfcancel">Cancelar</button><button class="pri" type="button" id="pfok">Salvar</button></div>
 </form></dialog>
 
 <dialog id="udl"><form method="dialog" class="pad" novalidate>
