@@ -18,6 +18,10 @@
   }
   function cancela(quais) { for (const p of [...abertos]) if (p.tipo !== 'auth' && quais(p)) { abertos.delete(p); p.c.abort(); } }
 
+  // o link do e-mail volta com a situação no endereço; o cliente abaixo limpa o endereço assim que é criado
+  const volta = new URLSearchParams(location.hash.slice(1));
+  const link = volta.get('type') === 'recovery' && volta.get('access_token') ? 'senha' : volta.get('error_code') || volta.get('error') ? 'vencido' : '';
+  if (link === 'vencido') history.replaceState(null, '', location.pathname);
   const sb = supabase.createClient(C.url, C.key, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: rede } });
   // login guardado no aparelho (continua lá mesmo vencido, até a internet voltar e ele ser renovado)
   function savedSession() {
@@ -197,5 +201,5 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { cancela(p => p.tipo === 'dados' && Date.now() - p.em > 20000); sync(); } });
   sb.auth.onAuthStateChange(ev => { if (ev === 'TOKEN_REFRESHED') setTimeout(sync); });
 
-  window.Store = { sb, savedSession, busy: () => syncing, uuid, all, get, save, remove, putFile, fileUrl, sync, status, on, pending, clearLocal, resync };
+  window.Store = { sb, link, savedSession, busy: () => syncing, uuid, all, get, save, remove, putFile, fileUrl, sync, status, on, pending, clearLocal, resync };
 })();
