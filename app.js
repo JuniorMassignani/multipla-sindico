@@ -764,7 +764,7 @@ function cabec(doc,lg,titulo){
 function rodape(doc){
   const n=doc.getNumberOfPages();
   for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('courier','normal');doc.setFontSize(7.5);doc.setTextColor(0);
-    doc.text('Emitido em '+agora()+(me&&me.nome?' por '+me.nome:'')+' - Múltipla Síndico',14,289);doc.text(i+' de '+n,196,289,{align:'right'})}
+    doc.text('Emitido em '+agora()+(me&&me.nome?' por '+me.nome:'')+' - Múltipla Pro',14,289);doc.text(i+' de '+n,196,289,{align:'right'})}
 }
 function caixa(doc,y,linhas){
   const h=6+linhas.length*5.5;doc.setLineWidth(.3);doc.rect(14,y,182,h);
@@ -900,6 +900,25 @@ async function logout(){
   if(await S.pending()){toast('Ainda há dados para enviar. Conecte-se antes de sair.');return}
   await S.sb.auth.signOut({scope:'local'});localStorage.removeItem('ms.me');await S.clearLocal();location.reload();
 }
+// Minha conta: ver a política e excluir a própria conta (exigência da Google Play)
+async function abreConta(){
+  const s=S.savedSession(),n=await S.pending();
+  $('#contae').textContent=s?s.user.email:'';$('#contac').value='';$('#contax').disabled=true;$('#contaerr').textContent='';
+  $('#contap').hidden=!n;$('#contap').textContent='Há dados neste aparelho que ainda não foram enviados. Se excluir agora, eles serão perdidos.';
+  $('#conta').showModal();
+}
+$('#contab').addEventListener('click',abreConta);
+$('#wconta').addEventListener('click',abreConta);
+$('#contac').addEventListener('input',()=>{$('#contax').disabled=$('#contac').value.trim().toUpperCase()!=='EXCLUIR'});
+$('#contac').addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
+$('#contax').addEventListener('click',async()=>{
+  const err=$('#contaerr'),b=$('#contax');err.textContent='';
+  if(!navigator.onLine){err.textContent='Para excluir a conta é preciso internet.';return}
+  b.disabled=true;
+  const{error}=await S.sb.rpc('excluir_minha_conta');
+  if(error){b.disabled=false;err.textContent=/ultimo_admin/.test(error.message)?'Você é o único administrador. Antes de excluir, outra pessoa precisa ser administradora.':'Não foi possível excluir agora. Tente de novo.';return}
+  await S.sb.auth.signOut({scope:'local'});for(const k of ['ms.me','ms.perm'])localStorage.removeItem(k);await S.clearLocal();location.reload();
+});
 $('#logout').addEventListener('click',logout);
 $('#wout').addEventListener('click',logout);
 $('#wre').addEventListener('click',async()=>{const{data:{session}}=await S.sb.auth.getSession();showApp(session)});
@@ -920,14 +939,18 @@ $('#teamb').addEventListener('click',async()=>{$('#tl').textContent='Carregando.
 $('#tl').addEventListener('click',async e=>{
   const p=e.target.closest('button[data-pm]');if(p){openPerm(teamRows.find(u=>u.user_id===p.closest('.tm').dataset.id));return}
   const b=e.target.closest('button[data-ap]');if(!b)return;
-  const{error}=await S.sb.from('equipe').update({aprovado:b.dataset.ap==='1'}).eq('user_id',b.closest('.tm').dataset.id);
+  const u=teamRows.find(x=>x.user_id===b.closest('.tm').dataset.id);
+  // aprovar passa pela escolha dos condomínios: sem isso a pessoa nova veria todos
+  if(b.dataset.ap==='1'&&!u.admin){openPerm(u);return}
+  const{error}=await S.sb.from('equipe').update({aprovado:b.dataset.ap==='1'}).eq('user_id',u.user_id);
   if(error)toast('Não foi possível alterar');else team();
 });
 function openPerm(u){
   if(!u)return;pu=u;const f=$('#pfrm');
   $('#pe').textContent=u.nome&&u.nome!==u.email?u.nome+' · '+u.email:u.email;$('#perr').textContent='';$('#pq').value='';
   for(const el of f.querySelectorAll('[name=aba]'))el.checked=!u.abas||!u.abas.length||expAbas(u.abas).includes(el.value);
-  $('#ptodos').checked=!u.condos;psel=new Set(u.condos||[]);drawPerm();$('#perm').showModal();
+  $('#pt').textContent=u.aprovado?'Permissões':'Aprovar acesso';$('#pok').textContent=u.aprovado?'Salvar':'Aprovar';
+  $('#ptodos').checked=u.aprovado&&!u.condos;psel=new Set(u.condos||[]);drawPerm();$('#perm').showModal();
 }
 function drawPerm(){
   const q=semAc($('#pq').value).trim().toLowerCase(),todos=$('#ptodos').checked;
@@ -945,10 +968,10 @@ $('#pok').addEventListener('click',async()=>{
   if(!ab.length){$('#perr').textContent='Marque pelo menos uma aba.';return}
   const todos=$('#ptodos').checked;
   if(!todos&&!psel.size){$('#perr').textContent='Marque pelo menos um condomínio ou "Todos".';return}
-  const upd={abas:ab.length===ABAS.length?null:ab,condos:todos?null:[...psel]};
+  const upd={abas:ab.length===ABAS.length?null:ab,condos:todos?null:[...psel],aprovado:true};
   const{error}=await S.sb.from('equipe').update(upd).eq('user_id',pu.user_id);
   if(error){$('#perr').textContent='Não foi possível salvar (precisa de internet).';return}
-  $('#perm').close();toast('Permissões salvas. Valem quando a pessoa abrir o app de novo.');team();
+  $('#perm').close();toast(pu.aprovado?'Permissões salvas. Valem quando a pessoa abrir o app de novo.':'Acesso aprovado.');team();
 });
 
 if('serviceWorker' in navigator&&location.protocol==='https:'){
