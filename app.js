@@ -26,7 +26,7 @@ function ficha(c){
 }
 
 // permissões da pessoa (Equipe): abas visíveis e condomínios liberados (admin vê tudo)
-// 'fin' e 'finc' são as duas partes do Setor Financeiro: Controle mensal e Contas Pool/Acerto
+// 'fin' e 'finc' são as duas partes do Setor Financeiro: Envio Mensal Balancetes e Contas Pool/Acerto
 const ABAS=['cad','man','relm','lei','rell','fin','finc'];
 // 'rel' era a aba única de Relatórios: quem tinha ela continua vendo as duas novas
 const expAbas=a=>a?a.flatMap(t=>t==='rel'?['relm','rell']:[t]):a;
@@ -1046,9 +1046,9 @@ $('#gfrm').addEventListener('submit',async e=>{
 
 // exportar o mês que está na tela: o responsável escolhido, ou os dois
 const finGrupos=()=>{const l=finLinhas(fref);return finResps().filter(r=>!fresp||r===fresp).map(r=>[r,l.filter(x=>x.f.responsavel===r)]).filter(g=>g[1].length)};
-const finArq=()=>'Controle de Balancetes'+(fresp?' '+fresp:'')+' - '+fref;
+const finArq=()=>'Envio Mensal Balancetes'+(fresp?' '+fresp:'')+' - '+fref;
 function finXlsx(){
-  const rows=[['Controle de balancetes - '+refName(fref),'','','','']],est=[1];
+  const rows=[['Envio Mensal Balancetes - '+refName(fref),'','','','']],est=[1];
   for(const[r,l]of finGrupos()){
     rows.push(['','','','',''],[r.toUpperCase(),'','','',''],['Condomínio','Observação','Status','Pendências','OK dado por']);est.push(0,1,2);
     for(const x of l){rows.push([x.nome,x.obs,x.ok?'OK':'',x.pend,x.ok?finOkTxt(x.m):'']);est.push(x.ok?3:4)}
@@ -1056,7 +1056,7 @@ function finXlsx(){
   return new File([XL.toXLSX(rows,[],{larguras:[46,62,9,40,22],estilos:est})],finArq()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 async function finPdf(){
-  const{doc,lg}=await novoPDF(),X=[14,68,130,154],L=[54,62,24,42],tit='CONTROLE DE BALANCETES';let y;
+  const{doc,lg}=await novoPDF(),X=[14,68,130,154],L=[54,62,24,42],tit='ENVIO MENSAL BALANCETES';let y;
   const topo=()=>{cabec(doc,lg,tit);doc.setFont('courier','normal');doc.setFontSize(9);doc.text(refName(fref),105,42,{align:'center'});y=47};
   const cab=r=>{doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(0);doc.text(r,14,y+4);y+=6;
     doc.setFillColor(225,225,225);doc.rect(14,y,182,6,'F');doc.setFontSize(8);['Condomínio','Observação','Status','Pendências'].forEach((h,i)=>doc.text(h,X[i]+1.5,y+4.2));y+=6};
@@ -1276,7 +1276,7 @@ $('#wre').addEventListener('click',async()=>{const{data:{session}}=await S.sb.au
 S.sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'||ev==='INITIAL_SESSION')setTimeout(()=>showApp(session)) });
 
 // Equipe (só admin)
-const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras',fin:'Financeiro: Controle mensal',finc:'Financeiro: Contas Pool/Acerto'};
+const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras',fin:'Financeiro: Envio Mensal Balancetes',finc:'Financeiro: Contas Pool/Acerto'};
 let teamRows=[],perfis=[],pu=null,pfe=null;
 const nomePerfil=u=>u.admin?'Adm Master':(perfis.find(p=>p.id===u.perfil_id)||{}).nome||'';
 const nomeLocal=id=>(locais.find(l=>l.id===id)||{}).nome||'';
