@@ -266,3 +266,4 @@ select:disabled{opacity:.7}
   .fexp{margin-left:0;flex-wrap:wrap}
   #fref{width:100%;justify-content:space-between}
 }
+@media(min-width:350px) and (max-width:599px){#fsec{flex-wrap:nowrap}#fsec button{flex:1 1 auto;padding-left:6px;padding-right:6px;font-size:.875rem;white-space:nowrap}}
