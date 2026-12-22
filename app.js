@@ -26,13 +26,14 @@ function ficha(c){
 }
 
 // permissões da pessoa (Equipe): abas visíveis e condomínios liberados (admin vê tudo)
-const ABAS=['cad','man','relm','lei','rell','fin'];
+// 'fin' e 'finc' são as duas partes do Setor Financeiro: Controle mensal e Contas Pool/Acerto
+const ABAS=['cad','man','relm','lei','rell','fin','finc'];
 // 'rel' era a aba única de Relatórios: quem tinha ela continua vendo as duas novas
 const expAbas=a=>a?a.flatMap(t=>t==='rel'?['relm','rell']:[t]):a;
 // o Financeiro só aparece para Adm Master ou para quem tem um perfil com ele: acesso antigo (sem perfil) não inclui
-const minhasAbas=()=>!me||me.admin?ABAS:!me.abas||!me.abas.length?ABAS.filter(t=>t!=='fin'):ABAS.filter(t=>expAbas(me.abas).includes(t));
+const minhasAbas=()=>!me||me.admin?ABAS:!me.abas||!me.abas.length?ABAS.filter(t=>!t.startsWith('fin')):ABAS.filter(t=>expAbas(me.abas).includes(t));
 const condoOk=id=>!me||me.admin||!me.condos||me.condos.includes(id);
-function aplicaPerm(){const ab=minhasAbas();for(const b of document.querySelectorAll('nav .tab'))b.hidden=!ab.includes(b.dataset.tab);
+function aplicaPerm(){const ab=[...new Set(minhasAbas().map(t=>t==='finc'?'fin':t))];for(const b of document.querySelectorAll('nav .tab'))b.hidden=!ab.includes(b.dataset.tab);
   if(!ab.includes(tab))showTab(ab[0]);$('#add').hidden=!!(me&&!me.admin&&me.condos)}
 async function load(){ condos = (await S.all('condominios')).filter(c=>condoOk(c.id)); manuts = (await S.all('manutencoes')).filter(r=>condoOk(r.condominio_id)); aptos = (await S.all('apartamentos')).filter(r=>condoOk(r.condominio_id)); leits = (await S.all('leituras')).filter(r=>condoOk(r.condominio_id)); finC = (await S.all('fin_condominios')).filter(r=>condoOk(r.id)); finM = (await S.all('fin_mensal')).filter(r=>condoOk(r.condominio_id)); finX = await S.all('fin_contas'); render(); renderMan(); renderLei(); if(tab==='relm'||tab==='rell')renderRel(); if(tab==='fin')renderFin(); if($('#lgrid').open)drawGrid(); }
 
@@ -887,8 +888,9 @@ const finOkTxt=m=>[m.ok_por?m.ok_por.split(' ')[0]:'',m.ok_em?new Date(m.ok_em).
 function renderFin(){
   // o balancete fechado em um mês é o do mês anterior
   if(!fref)fref=prevRef(curRef());
-  // contas Pool/Acerto: só para quem vê todos os condomínios (o banco também confere)
-  const soCtl=!!(me&&!me.admin&&me.condos);$('#fsec').hidden=soCtl;if(soCtl)fsec='ctl';
+  // cada parte é liberada no perfil (o banco também confere)
+  const ab=minhasAbas(),pc=ab.includes('fin'),px=ab.includes('finc');$('#fsec').hidden=!(pc&&px);if(!px)fsec='ctl';else if(!pc)fsec='cts';
+  const parcial=!!(me&&!me.admin&&me.condos); // vê só alguns condomínios: renomear pegaria só parte do quadro
   const ctl=fsec==='ctl',q=semAc($('#fq').value).trim().toLowerCase(),acha=(...t)=>!q||semAc(t.join(' ')).toLowerCase().includes(q);
   for(const b of $('#fsec').children){b.classList.toggle('on',b.dataset.fs===fsec);b.setAttribute('aria-pressed',b.dataset.fs===fsec)}
   $('#fctl').hidden=!ctl;$('#fcts').hidden=ctl;$('#fref').hidden=!ctl;
@@ -904,7 +906,7 @@ function renderFin(){
   $('#ftot').textContent=!base.length?'':ok===base.length?'Tudo com OK em '+refName(fref):ok+' de '+base.length+' com OK em '+refName(fref);
   $('#fexp').innerHTML=`<button type="button" data-x="pdf" ${base.length?'':'disabled'}>Exportar PDF</button>${podeComp?`<button type="button" class="comp" data-x="comp" title="Compartilhar o PDF" aria-label="Compartilhar o PDF" ${base.length?'':'disabled'}>${ICO_COMP}</button>`:''}<button type="button" data-x="xls" ${base.length?'':'disabled'}>Exportar Excel</button>`;
   const vis=base.filter(x=>(!fpend||!x.ok)&&acha(x.nome,x.obs,x.pend));
-  $('#flist').innerHTML=rs.filter(r=>vis.some(x=>x.f.responsavel===r)).map(r=>`<section class="fg2"><h2>${esc(r)}${soCtl?'':`<button type="button" class="ren" data-ren="${esc(r)}" aria-label="Renomear o quadro ${esc(r)}">Renomear</button>`}</h2>
+  $('#flist').innerHTML=rs.filter(r=>vis.some(x=>x.f.responsavel===r)).map(r=>`<section class="fg2"><h2>${esc(r)}${parcial?'':`<button type="button" class="ren" data-ren="${esc(r)}" aria-label="Renomear o quadro ${esc(r)}">Renomear</button>`}</h2>
 <div class="fh" aria-hidden="true"><span>Condomínio</span><span>Observação</span><span>Pendências</span><span>Status</span></div>
 ${vis.filter(x=>x.f.responsavel===r).map(x=>`<div class="fl${x.ok?' ok':x.pend?' pd':''}" data-id="${esc(x.f.id)}">
 <button type="button" class="fn" data-f="ed" title="Editar observação e pendências">${esc(x.nome)}</button>
@@ -1164,7 +1166,7 @@ async function showApp(session){
   screen('app');$('#teamb').hidden=!me.admin&&!me.gestor;aplicaPerm();
   // mudou a lista de condomínios liberados: baixa tudo de novo
   // (ou ganhou/perdeu o Financeiro: quem perdeu não fica com os dados no aparelho)
-  const sig=JSON.stringify(me.admin?null:me.condos)+(minhasAbas().includes('fin')?'+fin':'');
+  const sig=JSON.stringify(me.admin?null:me.condos)+minhasAbas().filter(t=>t.startsWith('fin')).map(t=>'+'+t).join('');
   if(localStorage.getItem('ms.perm')!==sig&&navigator.onLine){localStorage.setItem('ms.perm',sig);await load();showSync();await S.resync();await load();return}
   localStorage.setItem('ms.perm',sig);
   await load();showSync();S.sync();
@@ -1266,7 +1268,7 @@ $('#wre').addEventListener('click',async()=>{const{data:{session}}=await S.sb.au
 S.sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'||ev==='INITIAL_SESSION')setTimeout(()=>showApp(session)) });
 
 // Equipe (só admin)
-const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras',fin:'Setor Financeiro'};
+const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras',fin:'Financeiro: Controle mensal',finc:'Financeiro: Contas Pool/Acerto'};
 let teamRows=[],perfis=[],pu=null,pfe=null;
 const nomePerfil=u=>u.admin?'Adm Master':(perfis.find(p=>p.id===u.perfil_id)||{}).nome||'';
 const nomeLocal=id=>(locais.find(l=>l.id===id)||{}).nome||'';

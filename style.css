@@ -215,6 +215,7 @@ select:disabled{opacity:.7}
 
 /* Setor Financeiro */
 #fq{flex:1 1 200px;min-height:44px}
+#fsec{flex:1 0 100%}
 .seg2{display:inline-flex;flex-wrap:wrap;gap:6px}
 .seg2 button.on{background:var(--em);border-color:var(--em);color:#fff}
 .seg2 small{font-weight:600;font-size:13px;opacity:.8}
