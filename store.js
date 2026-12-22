@@ -33,7 +33,7 @@
   function open() {
     if (dbp) return dbp;
     dbp = new Promise((res, rej) => {
-      const r = indexedDB.open('multipla-sindico', 2);
+      const r = indexedDB.open('multipla-sindico', 3);
       r.onupgradeneeded = () => {
         const d = r.result;
         // quem já usa o app só ganha as tabelas novas; o que está no aparelho continua

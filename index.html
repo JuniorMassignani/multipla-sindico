@@ -117,7 +117,7 @@
 </div>
 <div id="finv" hidden>
 <div class="bar"><div class="wrap rbar">
-<div class="seg2" id="fsec" role="group" aria-label="Setor Financeiro"><button type="button" data-fs="ctl">Envio Mensal Balancetes</button><button type="button" data-fs="cts">Contas Pool/Acerto</button></div>
+<div class="seg2" id="fsec" role="group" aria-label="Setor Financeiro"><button type="button" data-fs="ctl">Envio Mensal Balancetes</button><button type="button" data-fs="cts">Contas Pool/Acerto</button><button type="button" data-fs="api">Controle API Sicredi</button></div>
 <input id="fq" type="search" placeholder="Buscar condomínio" aria-label="Buscar" autocomplete="off">
 <span class="mp" id="fref"><button type="button" data-mv="-1" aria-label="Mês anterior">‹</button><b></b><button type="button" data-mv="1" aria-label="Próximo mês">›</button></span>
 </div></div>
@@ -129,6 +129,12 @@
 <button type="button" id="fadd">+ Condomínio no controle</button>
 </div>
 <div class="wrap" id="fcts" hidden><div id="fcl"></div><button type="button" id="xnew">+ Nova tabela</button></div>
+<div class="wrap" id="fapi" hidden>
+<div class="ftop"><div class="seg2" id="ares" role="group" aria-label="Grupo"></div><label class="chk"><input type="checkbox" id="apend"> Só os que faltam</label><span class="fexp" id="aexp"></span></div>
+<p class="ftot" id="atot" role="status"></p><div class="prog fpr"><i id="aprog"></i></div>
+<div id="alist"></div>
+<button type="button" id="anew">+ Condomínio neste controle</button>
+</div>
 </main>
 </div>
 </section>
@@ -234,7 +240,7 @@
 <h3 id="pft" tabindex="-1" autofocus>Novo perfil</h3>
 <label>Nome do perfil<input name="nome" maxlength="60" autocomplete="off" placeholder="Ex.: Zeladoria"></label>
 <fieldset class="linit"><legend>Abas que aparecem</legend>
-<div class="pabas"><label class="chk"><input type="checkbox" name="aba" value="cad"> Cadastros</label><label class="chk"><input type="checkbox" name="aba" value="man"> Manutenções</label><label class="chk"><input type="checkbox" name="aba" value="relm"> Relatórios Manutenção</label><label class="chk"><input type="checkbox" name="aba" value="lei"> Leituras</label><label class="chk"><input type="checkbox" name="aba" value="rell"> Relatórios Leituras</label><label class="chk"><input type="checkbox" name="aba" value="fin"> Financeiro: Envio Mensal Balancetes</label><label class="chk"><input type="checkbox" name="aba" value="finc"> Financeiro: Contas Pool/Acerto</label></div>
+<div class="pabas"><label class="chk"><input type="checkbox" name="aba" value="cad"> Cadastros</label><label class="chk"><input type="checkbox" name="aba" value="man"> Manutenções</label><label class="chk"><input type="checkbox" name="aba" value="relm"> Relatórios Manutenção</label><label class="chk"><input type="checkbox" name="aba" value="lei"> Leituras</label><label class="chk"><input type="checkbox" name="aba" value="rell"> Relatórios Leituras</label><label class="chk"><input type="checkbox" name="aba" value="fin"> Financeiro: Envio Mensal Balancetes</label><label class="chk"><input type="checkbox" name="aba" value="finc"> Financeiro: Contas Pool/Acerto</label><label class="chk"><input type="checkbox" name="aba" value="fina"> Financeiro: Controle API Sicredi</label></div>
 </fieldset>
 <fieldset class="linit"><legend>Condomínios</legend>
 <label class="chk"><input type="radio" name="modo" value="local"> Só onde a pessoa trabalha</label>
@@ -332,6 +338,16 @@
 <label id="xlp">Periodicidade<input name="periodicidade" autocomplete="off" placeholder="Ex.: MENSAL"></label>
 <div class="err" id="xerr" role="alert"></div>
 <div class="row"><button type="button" class="danger" id="xdel">Excluir</button><span class="sp"></span><button type="button" id="xc">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
+</form></dialog>
+
+<dialog id="adlg"><form id="afrm" novalidate>
+<h3 id="at" tabindex="-1" autofocus></h3>
+<label>Condomínio<input name="nome" maxlength="120" autocomplete="off"></label>
+<label>Grupo<input name="grupo" list="ags" maxlength="40" autocomplete="off"><datalist id="ags"></datalist></label>
+<label>Observação<input name="observacao" autocomplete="off"></label>
+<label class="chk"><input type="checkbox" name="dispensa"> Não precisa da API (conta pool, outro banco)</label>
+<div class="err" id="aerr" role="alert"></div>
+<div class="row"><button type="button" class="danger" id="adel">Excluir</button><span class="sp"></span><button type="button" id="ac">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
 </form></dialog>
 
 <dialog id="gdlg"><form id="gfrm" novalidate>

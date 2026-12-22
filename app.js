@@ -4,7 +4,7 @@ const FIELDS = [['cnpj','CNPJ'],['endereco','Endereço'],['cidade','Cidade / UF'
 const CARD = ['cnpj','endereco','cidade','cep','obs'];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let condos = [], manuts = [], aptos = [], leits = [], finC = [], finM = [], finX = [], editing = null;
+let condos = [], manuts = [], aptos = [], leits = [], finC = [], finM = [], finX = [], finA = [], editing = null;
 
 function maskCnpj(v){const d=v.replace(/\D/g,'').slice(0,14);return d.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1/$2').replace(/(\d{4})(\d)/,'$1-$2')}
 // telefone (__) _____-____ ; se tiver letras (ex.: e-mail antigo) não mexe
@@ -26,16 +26,16 @@ function ficha(c){
 }
 
 // permissões da pessoa (Equipe): abas visíveis e condomínios liberados (admin vê tudo)
-// 'fin' e 'finc' são as duas partes do Setor Financeiro: Envio Mensal Balancetes e Contas Pool/Acerto
-const ABAS=['cad','man','relm','lei','rell','fin','finc'];
+// partes do Setor Financeiro: 'fin' = Envio Mensal Balancetes, 'finc' = Contas Pool/Acerto, 'fina' = Controle API Sicredi
+const ABAS=['cad','man','relm','lei','rell','fin','finc','fina'];
 // 'rel' era a aba única de Relatórios: quem tinha ela continua vendo as duas novas
 const expAbas=a=>a?a.flatMap(t=>t==='rel'?['relm','rell']:[t]):a;
 // o Financeiro só aparece para Adm Master ou para quem tem um perfil com ele: acesso antigo (sem perfil) não inclui
 const minhasAbas=()=>!me||me.admin?ABAS:!me.abas||!me.abas.length?ABAS.filter(t=>!t.startsWith('fin')):ABAS.filter(t=>expAbas(me.abas).includes(t));
 const condoOk=id=>!me||me.admin||!me.condos||me.condos.includes(id);
-function aplicaPerm(){const ab=[...new Set(minhasAbas().map(t=>t==='finc'?'fin':t))];for(const b of document.querySelectorAll('nav .tab'))b.hidden=!ab.includes(b.dataset.tab);
+function aplicaPerm(){const ab=[...new Set(minhasAbas().map(t=>t.startsWith('fin')?'fin':t))];for(const b of document.querySelectorAll('nav .tab'))b.hidden=!ab.includes(b.dataset.tab);
   if(!ab.includes(tab))showTab(ab[0]);$('#add').hidden=!!(me&&!me.admin&&me.condos)}
-async function load(){ condos = (await S.all('condominios')).filter(c=>condoOk(c.id)); manuts = (await S.all('manutencoes')).filter(r=>condoOk(r.condominio_id)); aptos = (await S.all('apartamentos')).filter(r=>condoOk(r.condominio_id)); leits = (await S.all('leituras')).filter(r=>condoOk(r.condominio_id)); finC = (await S.all('fin_condominios')).filter(r=>condoOk(r.id)); finM = (await S.all('fin_mensal')).filter(r=>condoOk(r.condominio_id)); finX = await S.all('fin_contas'); render(); renderMan(); renderLei(); if(tab==='relm'||tab==='rell')renderRel(); if(tab==='fin')renderFin(); if($('#lgrid').open)drawGrid(); }
+async function load(){ condos = (await S.all('condominios')).filter(c=>condoOk(c.id)); manuts = (await S.all('manutencoes')).filter(r=>condoOk(r.condominio_id)); aptos = (await S.all('apartamentos')).filter(r=>condoOk(r.condominio_id)); leits = (await S.all('leituras')).filter(r=>condoOk(r.condominio_id)); finC = (await S.all('fin_condominios')).filter(r=>condoOk(r.id)); finM = (await S.all('fin_mensal')).filter(r=>condoOk(r.condominio_id)); finX = await S.all('fin_contas'); finA = await S.all('fin_api'); render(); renderMan(); renderLei(); if(tab==='relm'||tab==='rell')renderRel(); if(tab==='fin')renderFin(); if($('#lgrid').open)drawGrid(); }
 
 function render(){
   const q=$('#q').value.trim().toLowerCase();
@@ -873,8 +873,9 @@ async function pdfFotos(c,ref,prog){
 }
 
 // ---------- Setor Financeiro ----------
-// finC: condomínios do controle (o que se repete todo mês); finM: situação de cada mês; finX: contas Pool/Acerto
+// finC: condomínios do controle (o que se repete todo mês); finM: situação de cada mês; finX: contas Pool/Acerto; finA: etapas da API Sicredi
 let fref=null,fsec='ctl',fresp='',fpend=false,fed=null,fce=null,fgr='',fgq=false;
+const FSEC={ctl:'fin',cts:'finc',api:'fina'}; // sub-aba e a permissão dela no perfil
 // ordem da tela e das exportações: '' = a da planilha, 'nome' ou 'status' (em aberto primeiro); com '-' na frente, ao contrário
 let ford=localStorage.getItem('ms.ford')||'';
 const finMes=(id,ref)=>finM.find(m=>m.condominio_id===id&&m.referencia===ref);
@@ -888,18 +889,19 @@ function finLinhas(ref){
       if(ford.endsWith('nome'))return s*n;
       return(ford.endsWith('status')?s*(a.ok-b.ok):0)||(a.f.ordem??1e9)-(b.f.ordem??1e9)||n});
 }
+const finBotoes=n=>`<button type="button" data-x="pdf" ${n?'':'disabled'}>Exportar PDF</button>${podeComp?`<button type="button" class="comp" data-x="comp" title="Compartilhar o PDF" aria-label="Compartilhar o PDF" ${n?'':'disabled'}>${ICO_COMP}</button>`:''}<button type="button" data-x="xls" ${n?'':'disabled'}>Exportar Excel</button>`;
 const finOkTxt=m=>[m.ok_por?m.ok_por.split(' ')[0]:'',m.ok_em?new Date(m.ok_em).toLocaleDateString('pt-BR'):''].filter(Boolean).join(' · ');
 function renderFin(){
   // o balancete fechado em um mês é o do mês anterior
   if(!fref)fref=prevRef(curRef());
   // cada parte é liberada no perfil (o banco também confere)
-  const ab=minhasAbas(),pc=ab.includes('fin'),px=ab.includes('finc');$('#fsec').hidden=!(pc&&px);if(!px)fsec='ctl';else if(!pc)fsec='cts';
+  const ab=minhasAbas(),pode=Object.keys(FSEC).filter(k=>ab.includes(FSEC[k]));$('#fsec').hidden=pode.length<2;if(!pode.includes(fsec))fsec=pode[0]||'ctl';
   const parcial=!!(me&&!me.admin&&me.condos); // vê só alguns condomínios: renomear pegaria só parte do quadro
   const ctl=fsec==='ctl',q=semAc($('#fq').value).trim().toLowerCase(),acha=(...t)=>!q||semAc(t.join(' ')).toLowerCase().includes(q);
-  for(const b of $('#fsec').children){b.classList.toggle('on',b.dataset.fs===fsec);b.setAttribute('aria-pressed',b.dataset.fs===fsec)}
-  $('#fctl').hidden=!ctl;$('#fcts').hidden=ctl;$('#fref').hidden=!ctl;
-  $('#fq').placeholder=ctl?'Buscar condomínio':'Buscar conta';
-  if(!ctl){renderContas(acha);return}
+  for(const b of $('#fsec').children){b.hidden=!pode.includes(b.dataset.fs);b.classList.toggle('on',b.dataset.fs===fsec);b.setAttribute('aria-pressed',b.dataset.fs===fsec)}
+  $('#fctl').hidden=!ctl;$('#fcts').hidden=fsec!=='cts';$('#fapi').hidden=fsec!=='api';$('#fref').hidden=!ctl;
+  $('#fq').placeholder=fsec==='cts'?'Buscar conta':'Buscar condomínio';
+  if(!ctl){fsec==='api'?renderApi(acha):renderContas(acha);return}
   $('#fref b').textContent=refName(fref);
   const todas=finLinhas(fref),rs=finResps().filter(r=>todas.some(x=>x.f.responsavel===r));if(fresp&&!rs.includes(fresp))fresp='';
   const conta=r=>{const l=todas.filter(x=>!r||x.f.responsavel===r);return l.filter(x=>x.ok).length+'/'+l.length};
@@ -908,7 +910,7 @@ function renderFin(){
   const base=todas.filter(x=>!fresp||x.f.responsavel===fresp),ok=base.filter(x=>x.ok).length;
   $('#fprog').style.width=(base.length?Math.round(ok/base.length*100):0)+'%';
   $('#ftot').textContent=!base.length?'':ok===base.length?'Tudo com OK em '+refName(fref):ok+' de '+base.length+' com OK em '+refName(fref);
-  $('#fexp').innerHTML=`<button type="button" data-x="pdf" ${base.length?'':'disabled'}>Exportar PDF</button>${podeComp?`<button type="button" class="comp" data-x="comp" title="Compartilhar o PDF" aria-label="Compartilhar o PDF" ${base.length?'':'disabled'}>${ICO_COMP}</button>`:''}<button type="button" data-x="xls" ${base.length?'':'disabled'}>Exportar Excel</button>`;
+  $('#fexp').innerHTML=finBotoes(base.length);
   const vis=base.filter(x=>(!fpend||!x.ok)&&acha(x.nome,x.obs,x.pend));
   const so=(k,t)=>{const on=ford.endsWith(k),d=ford[0]==='-';return`<button type="button" class="so${on?' on':''}" data-so="${k}" aria-label="Ordenar por ${t}${on?d?', agora decrescente':', agora crescente':''}">${t}<i aria-hidden="true">${on?d?'▼':'▲':'↕'}</i></button>`};
   $('#flist').innerHTML=rs.filter(r=>vis.some(x=>x.f.responsavel===r)).map(r=>`<section class="fg2"><h2>${esc(r)}${parcial?'':`<button type="button" class="ren" data-ren="${esc(r)}" aria-label="Renomear o quadro ${esc(r)}">Renomear</button>`}</h2>
@@ -1026,18 +1028,21 @@ $('#xdel').addEventListener('click',()=>{
   const d=$('#ask');d.returnValue='';d.showModal();
   d.onclose=async()=>{if(d.returnValue!=='y')return;await S.remove('fin_contas',c.id);await load();finSalvo('Excluído')};
 });
-// renomear um quadro do controle (quadro=true) ou uma tabela de contas; nome que já existe junta os dois
+// renomear um quadro do controle (quadro=true), da API (quadro='api') ou uma tabela de contas; nome que já existe junta os dois
 function openNome(n,quadro){
   fgr=n;fgq=quadro;$('#gt').textContent=quadro?'Renomear quadro':'Mudar título';$('#gl').textContent=quadro?'Nome do quadro':'Título da tabela';
   const i=$('#gfrm').grupo;i.maxLength=quadro?40:120;i.value=n;avisaNome();$('#gdlg').showModal();
 }
-function avisaNome(){const g=$('#gfrm').grupo.value.trim(),ha=g!==fgr&&(fgq?finC.some(f=>f.responsavel===g):finX.some(x=>x.grupo===g));
+function avisaNome(){const g=$('#gfrm').grupo.value.trim(),ha=g!==fgr&&(fgq==='api'?finA.some(a=>a.grupo===g):fgq?finC.some(f=>f.responsavel===g):finX.some(x=>x.grupo===g));
   $('#gav').textContent=ha?'Já existe '+(fgq?'um quadro':'uma tabela')+' com esse nome. Ao salvar, os dois ficam juntos.':''}
 $('#gfrm').grupo.addEventListener('input',avisaNome);
 $('#gc').addEventListener('click',()=>$('#gdlg').close());
 $('#gfrm').addEventListener('submit',async e=>{
   e.preventDefault();const g=e.target.grupo.value.trim();if(!g)return;
-  if(g!==fgr&&fgq){
+  if(g!==fgr&&fgq==='api'){
+    for(const a of finA.filter(y=>y.grupo===fgr))await apiSalva(a,{grupo:g});
+    if(agr===fgr)agr=g;
+  }else if(g!==fgr&&fgq){
     for(const f of finC.filter(y=>y.responsavel===fgr)){const r={...f,responsavel:g};delete r._local;await S.save('fin_condominios',r)}
     if(fresp===fgr)fresp=g;
   }else if(g!==fgr)for(const x of finX.filter(y=>y.grupo===fgr)){const r={...x,grupo:g};delete r._local;await S.save('fin_contas',r)}
@@ -1080,16 +1085,112 @@ async function finPdf(){
   rodape(doc);
   return new File([doc.output('blob')],finArq()+'.pdf',{type:'application/pdf'});
 }
-$('#fexp').addEventListener('click',async e=>{
-  const b=e.target.closest('[data-x]');if(!b)return;const k='fin'+fref+fresp;
+const finExporta=(sel,chave,pdf,xls,arq)=>$(sel).addEventListener('click',async e=>{
+  const b=e.target.closest('[data-x]');if(!b)return;const k=chave();
   b.disabled=true;
   try{
-    if(b.dataset.x==='xls'){baixar(finXlsx());toast('Planilha baixada')}
-    else if(b.dataset.x==='comp')await compartilhar([await finPdf()],k,finArq());
-    else{baixar(await finPdf());toast('PDF baixado')}
+    if(b.dataset.x==='xls'){baixar(xls());toast('Planilha baixada')}
+    else if(b.dataset.x==='comp')await compartilhar([await pdf()],k,arq());
+    else{baixar(await pdf());toast('PDF baixado')}
   }catch(err){console.warn(err);toast(err.message||'Não foi possível gerar o arquivo',4000)}
   finally{b.disabled=false}
 });
+finExporta('#fexp',()=>'fin'+fref+fresp,finPdf,finXlsx,finArq);
+
+// Controle API Sicredi: as etapas de cada condomínio, na ordem em que acontecem
+const APIE=[['solicitado','Solicitado'],['termo','Termo SI'],['client_id','Client ID'],['remessa','Remessa'],['qitech','QITECH Cancel']];
+let agr='',apend=false,aed=null;
+const apiFim=a=>a.dispensa||APIE.every(([k])=>a[k]);
+const apiGrupos=()=>[...new Set(finA.map(a=>a.grupo))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+const apiLinhas=g=>finA.filter(a=>!g||a.grupo===g).sort((a,b)=>porOrdem(a,b)||a.nome.localeCompare(b.nome,'pt-BR',{numeric:true}));
+// quem não precisa da API não entra na conta
+const apiConta=l=>{const p=l.filter(a=>!a.dispensa);return[p.filter(apiFim).length,p.length]};
+async function apiSalva(a,patch){const r={...a,...patch};delete r._local;await S.save('fin_api',r)}
+function renderApi(acha){
+  const gs=apiGrupos();if(agr&&!gs.includes(agr))agr='';
+  $('#ares').innerHTML=['',...gs].map(g=>`<button type="button" data-r="${esc(g)}" class="${g===agr?'on':''}" aria-pressed="${g===agr}">${esc(g||'Todos')} <small>${apiConta(apiLinhas(g)).join('/')}</small></button>`).join('');
+  $('#apend').checked=apend;
+  const base=apiLinhas(agr),[ok,n]=apiConta(base);
+  $('#aprog').style.width=(n?Math.round(ok/n*100):0)+'%';
+  $('#atot').textContent=n?ok+' de '+n+' com todas as etapas concluídas':'';
+  $('#aexp').innerHTML=finBotoes(base.length);
+  const vis=base.filter(a=>(!apend||!apiFim(a))&&acha(a.nome,a.observacao||''));
+  $('#alist').innerHTML=gs.filter(g=>vis.some(a=>a.grupo===g)).map(g=>`<section class="fg2"><h2>${esc(g)}<button type="button" class="ren" data-ren="${esc(g)}" aria-label="Renomear o quadro ${esc(g)}">Renomear</button></h2>
+<div class="fh ah"><span>Condomínio</span>${APIE.map(([,t])=>`<span>${t}</span>`).join('')}</div>
+${vis.filter(a=>a.grupo===g).map(a=>`<div class="fl al${apiFim(a)?' ok':''}" data-id="${esc(a.id)}">
+<button type="button" class="fn" data-f="ed" title="Editar">${esc(a.nome)}${a.observacao?`<small>${esc(a.observacao)}</small>`:''}</button>
+${a.dispensa?'<div class="an">Não precisa da API</div>':APIE.map(([k,t])=>`<button type="button" class="ae${a[k]?' on':''}" data-f="${k}" aria-pressed="${!!a[k]}" aria-label="${t} de ${esc(a.nome)}"><span>${t}</span><b>${a[k]?'✓ OK':'Falta'}</b></button>`).join('')}
+</div>`).join('')}</section>`).join('')||`<div class="empty">${!finA.length?'Nenhum condomínio neste controle.':apend&&!$('#fq').value.trim()?'Nenhuma pendência: todas as etapas estão concluídas.':'Nada encontrado.'}</div>`;
+}
+$('#ares').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){agr=b.dataset.r;renderFin()}});
+$('#apend').addEventListener('change',e=>{apend=e.target.checked;renderFin()});
+$('#alist').addEventListener('click',async e=>{
+  const n=e.target.closest('[data-ren]');if(n){openNome(n.dataset.ren,'api');return}
+  const b=e.target.closest('[data-f]');if(!b)return;const id=b.closest('.fl').dataset.id,k=b.dataset.f,a=finA.find(x=>x.id===id);if(!a)return;
+  if(k==='ed'){openApi(a);return}
+  const v=!a[k];await apiSalva(a,{[k]:v});await load();
+  finSalvo(APIE.find(x=>x[0]===k)[1]+(v?' OK em ':' volta a faltar em ')+a.nome);
+});
+function openApi(a){
+  aed=a;const x=$('#afrm');x.reset();$('#aerr').textContent='';$('#at').textContent=a?a.nome:'Novo condomínio';$('#adel').hidden=!a;
+  $('#ags').innerHTML=apiGrupos().map(g=>`<option value="${esc(g)}">`).join('');
+  x.grupo.value=a?a.grupo:agr;x.nome.value=a?a.nome:'';x.observacao.value=a&&a.observacao||'';x.dispensa.checked=!!(a&&a.dispensa);
+  $('#adlg').showModal();
+}
+$('#anew').addEventListener('click',()=>openApi(null));
+$('#ac').addEventListener('click',()=>$('#adlg').close());
+$('#afrm').addEventListener('submit',async e=>{
+  e.preventDefault();const x=e.target,err=$('#aerr'),t=n=>x[n].value.trim()||null,g=t('grupo');
+  if(!t('nome')){err.textContent='Informe o condomínio.';return}
+  if(!g){err.textContent='Informe o grupo.';return}
+  // novo ou mudou de grupo: vai para o fim do quadro
+  const fim=()=>Math.max(0,...finA.filter(y=>y.grupo===g).map(y=>y.ordem||0))+1;
+  const a=aed||{solicitado:false,termo:false,client_id:false,remessa:false,qitech:false,deleted:false};
+  await apiSalva(a,{grupo:g,nome:t('nome'),observacao:t('observacao'),dispensa:x.dispensa.checked,ordem:aed&&aed.grupo===g?aed.ordem:fim()});
+  $('#adlg').close();await load();finSalvo('Salvo');
+});
+$('#adel').addEventListener('click',()=>{
+  const a=aed;$('#adlg').close();$('#askt').textContent='Excluir do controle?';$('#askp').textContent=a.nome+' sai do Controle API Sicredi.';
+  const d=$('#ask');d.returnValue='';d.showModal();
+  d.onclose=async()=>{if(d.returnValue!=='y')return;await S.remove('fin_api',a.id);await load();finSalvo('Excluído')};
+});
+const apiQuadros=()=>apiGrupos().filter(g=>!agr||g===agr).map(g=>[g,apiLinhas(g)]);
+const apiArq=()=>'Controle API Sicredi'+(agr?' '+agr.replace(/[\\/:*?"<>|]+/g,'-'):'')+' - '+new Date().toLocaleDateString('sv-SE');
+const apiCols=a=>a.dispensa?['Não precisa','','','','']:APIE.map(([k])=>a[k]?'OK':'');
+function apiXlsx(){
+  const v=['','','','','',''],rows=[['Controle API Sicredi - '+new Date().toLocaleDateString('pt-BR'),...v]],est=[1];
+  for(const[g,l]of apiQuadros()){
+    rows.push(['',...v],[g,...v],['Condomínio',...APIE.map(x=>x[1]),'Observação']);est.push(0,1,2);
+    for(const a of l){rows.push([a.nome,...apiCols(a),a.observacao||'']);est.push(apiFim(a)?3:4)}
+  }
+  return new File([XL.toXLSX(rows,[],{larguras:[36,14,12,12,12,16,30],estilos:est})],apiArq()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+async function apiPdf(){
+  const{doc,lg}=await novoPDF(),L=[72,22,22,22,22,22],X=L.map((_,i)=>14+L.slice(0,i).reduce((s,w)=>s+w,0));let y;
+  const topo=()=>{cabec(doc,lg,'CONTROLE API SICREDI');doc.setFont('courier','normal');doc.setFontSize(9);doc.text(new Date().toLocaleDateString('pt-BR'),105,42,{align:'center'});y=47};
+  const cab=t=>{doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(0);doc.text(t,14,y+4);y+=6;
+    doc.setFillColor(225,225,225);doc.rect(14,y,182,6,'F');doc.setFontSize(7.5);['Condomínio',...APIE.map(x=>x[1])].forEach((h,i)=>i?doc.text(h,X[i]+L[i]/2,y+4.2,{align:'center'}):doc.text(h,X[i]+1.5,y+4.2));y+=6};
+  topo();
+  for(const[g,l]of apiQuadros()){
+    const[ok,n]=apiConta(l);
+    if(y>255){doc.addPage();topo()}
+    cab(g+' · '+ok+' de '+n+' com todas as etapas');
+    for(const a of l){
+      doc.setFontSize(7.5);doc.setFont('helvetica','normal');
+      const c=doc.splitTextToSize(a.nome+(a.observacao?' ('+a.observacao+')':''),L[0]-3),h=c.length*3.2+2.2;
+      if(y+h>281){doc.addPage();topo();cab(g+' (continuação)');doc.setFontSize(7.5);doc.setFont('helvetica','normal')}
+      if(apiFim(a)){doc.setFillColor(146,208,80);doc.rect(14,y,182,h,'F')}
+      doc.setDrawColor(120);doc.setLineWidth(.15);doc.rect(X[0],y,L[0],h);c.forEach((s,k)=>doc.text(s,X[0]+1.5,y+3.6+k*3.2));
+      if(a.dispensa){doc.rect(X[1],y,110,h);doc.text('Não precisa da API',X[1]+55,y+3.6,{align:'center'})}
+      else apiCols(a).forEach((t,i)=>{doc.rect(X[i+1],y,L[i+1],h);if(t)doc.text(t,X[i+1]+L[i+1]/2,y+3.6,{align:'center'})});
+      doc.setDrawColor(0);y+=h;
+    }
+    y+=6;
+  }
+  rodape(doc);
+  return new File([doc.output('blob')],apiArq()+'.pdf',{type:'application/pdf'});
+}
+finExporta('#aexp',()=>'api'+agr,apiPdf,apiXlsx,apiArq);
 
 // Status de sincronização no topo
 async function showSync(){
@@ -1276,7 +1377,7 @@ $('#wre').addEventListener('click',async()=>{const{data:{session}}=await S.sb.au
 S.sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'||ev==='INITIAL_SESSION')setTimeout(()=>showApp(session)) });
 
 // Equipe (só admin)
-const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras',fin:'Financeiro: Envio Mensal Balancetes',finc:'Financeiro: Contas Pool/Acerto'};
+const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras',fin:'Financeiro: Envio Mensal Balancetes',finc:'Financeiro: Contas Pool/Acerto',fina:'Financeiro: Controle API Sicredi'};
 let teamRows=[],perfis=[],pu=null,pfe=null;
 const nomePerfil=u=>u.admin?'Adm Master':(perfis.find(p=>p.id===u.perfil_id)||{}).nome||'';
 const nomeLocal=id=>(locais.find(l=>l.id===id)||{}).nome||'';

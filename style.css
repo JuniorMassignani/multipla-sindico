@@ -252,6 +252,16 @@ select:disabled{opacity:.7}
 .xn:hover{text-decoration:underline}
 .xn small{display:block;font-weight:400;color:var(--muted)}
 .xt{font-weight:700;background:var(--pale)}
+/* Controle API Sicredi: uma coluna por etapa */
+.ah,.al{grid-template-columns:minmax(0,1.6fr) repeat(5,minmax(0,1fr));gap:4px 8px}
+.ah span:not(:first-child){text-align:center}
+.fn small{display:block;font-weight:400;font-size:12.5px}
+.al .fn{display:block}
+.an{grid-column:2/-1;text-align:center;padding:8px 0}
+.ae{min-height:40px;padding:2px 4px;font-size:13.5px;border-width:1px;color:var(--muted)}
+.ae span{display:none}
+.ae b{font-weight:600}
+.ae.on{background:#1b7a3d;border-color:#1b7a3d;color:#fff}
 @media(max-width:699px){
   .fh{display:flex;gap:20px;padding:2px 12px}
   .fh span{display:none}
@@ -264,6 +274,13 @@ select:disabled{opacity:.7}
   .fo:empty,.fp:empty{display:none}
   .fp b{display:inline}
   .fexp{margin-left:0;flex-wrap:wrap}
+  .ah{display:none}
+  .al{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+  .al .fn,.an{grid-column:1/-1;grid-row:auto}
+  .an{text-align:left;padding:0 0 4px}
+  .ae{grid-column:span 2;flex-direction:column;gap:0;min-height:46px;line-height:1.25}
+  .ae:nth-child(n+5){grid-column:span 3}
+  .ae span{display:block;font-size:12.5px}
   #fref{width:100%;justify-content:space-between}
 }
-@media(min-width:350px) and (max-width:599px){#fsec{flex-wrap:nowrap}#fsec button{flex:1 1 auto;padding-left:6px;padding-right:6px;font-size:.875rem;white-space:nowrap}}
+@media(min-width:350px) and (max-width:599px){#fsec button{flex:1 1 auto;padding-left:6px;padding-right:6px;font-size:.875rem;white-space:nowrap}}
