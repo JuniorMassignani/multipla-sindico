@@ -875,6 +875,8 @@ async function pdfFotos(c,ref,prog){
 // ---------- Setor Financeiro ----------
 // finC: condomínios do controle (o que se repete todo mês); finM: situação de cada mês; finX: contas Pool/Acerto
 let fref=null,fsec='ctl',fresp='',fpend=false,fed=null,fce=null,fgr='',fgq=false;
+// ordem da tela e das exportações: '' = a da planilha, 'nome' ou 'status' (em aberto primeiro); com '-' na frente, ao contrário
+let ford=localStorage.getItem('ms.ford')||'';
 const finMes=(id,ref)=>finM.find(m=>m.condominio_id===id&&m.referencia===ref);
 const finNome=f=>(condos.find(c=>c.id===f.id)||{}).nome||'';
 const finResps=()=>[...new Set(finC.map(f=>f.responsavel))].sort((a,b)=>b.localeCompare(a,'pt-BR'));
@@ -882,7 +884,9 @@ const finResps=()=>[...new Set(finC.map(f=>f.responsavel))].sort((a,b)=>b.locale
 function finLinhas(ref){
   return finC.filter(f=>f.inicio<=ref&&(!f.fim||ref<f.fim)&&finNome(f)).map(f=>{const m=finMes(f.id,ref)||{};
     return{f,m,nome:finNome(f),ok:!!m.ok,obs:(m.ok?m.observacao:f.observacao)||'',pend:m.pendencia||''}})
-    .sort((a,b)=>(a.f.ordem??1e9)-(b.f.ordem??1e9)||a.nome.localeCompare(b.nome,'pt-BR',{numeric:true}));
+    .sort((a,b)=>{const n=a.nome.localeCompare(b.nome,'pt-BR',{numeric:true}),s=ford[0]==='-'?-1:1;
+      if(ford.endsWith('nome'))return s*n;
+      return(ford.endsWith('status')?s*(a.ok-b.ok):0)||(a.f.ordem??1e9)-(b.f.ordem??1e9)||n});
 }
 const finOkTxt=m=>[m.ok_por?m.ok_por.split(' ')[0]:'',m.ok_em?new Date(m.ok_em).toLocaleDateString('pt-BR'):''].filter(Boolean).join(' · ');
 function renderFin(){
@@ -906,8 +910,9 @@ function renderFin(){
   $('#ftot').textContent=!base.length?'':ok===base.length?'Tudo com OK em '+refName(fref):ok+' de '+base.length+' com OK em '+refName(fref);
   $('#fexp').innerHTML=`<button type="button" data-x="pdf" ${base.length?'':'disabled'}>Exportar PDF</button>${podeComp?`<button type="button" class="comp" data-x="comp" title="Compartilhar o PDF" aria-label="Compartilhar o PDF" ${base.length?'':'disabled'}>${ICO_COMP}</button>`:''}<button type="button" data-x="xls" ${base.length?'':'disabled'}>Exportar Excel</button>`;
   const vis=base.filter(x=>(!fpend||!x.ok)&&acha(x.nome,x.obs,x.pend));
+  const so=(k,t)=>{const on=ford.endsWith(k),d=ford[0]==='-';return`<button type="button" class="so${on?' on':''}" data-so="${k}" aria-label="Ordenar por ${t}${on?d?', agora decrescente':', agora crescente':''}">${t}<i aria-hidden="true">${on?d?'▼':'▲':'↕'}</i></button>`};
   $('#flist').innerHTML=rs.filter(r=>vis.some(x=>x.f.responsavel===r)).map(r=>`<section class="fg2"><h2>${esc(r)}${parcial?'':`<button type="button" class="ren" data-ren="${esc(r)}" aria-label="Renomear o quadro ${esc(r)}">Renomear</button>`}</h2>
-<div class="fh" aria-hidden="true"><span>Condomínio</span><span>Observação</span><span>Pendências</span><span>Status</span></div>
+<div class="fh">${so('nome','Condomínio')}<span>Observação</span><span>Pendências</span>${so('status','Status')}</div>
 ${vis.filter(x=>x.f.responsavel===r).map(x=>`<div class="fl${x.ok?' ok':x.pend?' pd':''}" data-id="${esc(x.f.id)}">
 <button type="button" class="fn" data-f="ed" title="Editar observação e pendências">${esc(x.nome)}</button>
 <div class="fo">${esc(x.obs)}</div>
@@ -935,7 +940,10 @@ $('#fq').addEventListener('input',renderFin);
 $('#fref').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(b){fref=+b.dataset.mv>0?nextRef(fref):prevRef(fref);renderFin()}});
 $('#fres').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){fresp=b.dataset.r;renderFin()}});
 $('#fpend').addEventListener('change',e=>{fpend=e.target.checked;renderFin()});
-$('#flist').addEventListener('click',e=>{const n=e.target.closest('[data-ren]');if(n){openNome(n.dataset.ren,true);return}const b=e.target.closest('[data-f]');if(!b)return;const id=b.closest('.fl').dataset.id;b.dataset.f==='ok'?finOk(id):openFin(finC.find(f=>f.id===id))});
+$('#flist').addEventListener('click',e=>{const n=e.target.closest('[data-ren]');if(n){openNome(n.dataset.ren,true);return}
+  // cada toque: crescente, decrescente, ordem da planilha
+  const o=e.target.closest('[data-so]');if(o){const k=o.dataset.so;ford=ford===k?'-'+k:ford==='-'+k?'':k;localStorage.setItem('ms.ford',ford);renderFin();return}
+  const b=e.target.closest('[data-f]');if(!b)return;const id=b.closest('.fl').dataset.id;b.dataset.f==='ok'?finOk(id):openFin(finC.find(f=>f.id===id))});
 
 // editar a linha, ou pôr mais um condomínio no controle
 function openFin(f){
