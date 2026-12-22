@@ -42,12 +42,26 @@
 <h2 id="lt">Entrar</h2>
 <p class="muted" id="lm">Use seu e-mail e senha.</p>
 <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
-<label>Senha<input name="pass" type="password" autocomplete="current-password" required minlength="6"></label>
+<label id="l1">Senha<input name="pass" type="password" autocomplete="current-password" required minlength="6"></label>
 <label id="l2" hidden>Repita a senha<input name="pass2" type="password" autocomplete="new-password"></label>
-<div class="err" id="lerr"></div>
+<div class="err" id="lerr" role="alert"></div>
+<p class="okm" id="lok" role="status"></p>
 <button class="pri" type="submit" id="lgo">Entrar</button>
+<button type="button" id="lfg">Esqueci a senha</button>
 <button type="button" id="lsw">Criar conta</button>
 <a class="lk" href="privacidade.html">Política de privacidade</a>
+</form>
+</section>
+
+<section id="nova" class="login" hidden>
+<form id="nf" class="card">
+<h2>Criar nova senha</h2>
+<p class="muted" id="ne"></p>
+<input id="nu" type="email" autocomplete="username" hidden>
+<label>Nova senha<input name="p1" type="password" autocomplete="new-password" required minlength="6"></label>
+<label>Repita a nova senha<input name="p2" type="password" autocomplete="new-password" required minlength="6"></label>
+<div class="err" id="nerr" role="alert"></div>
+<button class="pri" type="submit" id="ngo">Salvar nova senha</button>
 </form>
 </section>
 
@@ -137,8 +151,18 @@
 
 <dialog id="conta"><form method="dialog" class="pad">
 <h3 id="contat" tabindex="-1" autofocus>Minha conta</h3>
-<p class="muted" id="contae"></p>
-<a class="lk" href="privacidade.html">Política de privacidade</a>
+<label>Nome completo<input id="contan" autocomplete="name" maxlength="120"></label>
+<label>Função<select id="contaf"><option value="">Escolha</option><option value="sindico">Síndico(a)</option><option value="administrador">Administrador(a)</option><option value="colaborador">Colaborador(a)</option></select></label>
+<label>E-mail<input id="contae" type="email" readonly></label>
+<p class="muted">É o e-mail do seu cadastro. A função é só informativa: não muda o que você pode ver no app.</p>
+<div class="err" id="contaperr" role="alert"></div>
+<button type="button" class="pri" id="contas">Salvar dados</button>
+<fieldset class="linit"><legend>Senha</legend>
+<p class="muted">Enviamos um link para o seu e-mail. Por ele você cria uma nova senha.</p>
+<button type="button" id="contar">Recuperar senha</button>
+<div class="err" id="contarerr" role="alert"></div>
+<p class="okm" id="contarok" role="status"></p>
+</fieldset>
 <fieldset class="linit"><legend>Excluir minha conta</legend>
 <p class="muted">Apaga seu login e seu acesso. As manutenções e leituras que você registrou continuam no condomínio.</p>
 <p class="err" id="contap" hidden></p>
@@ -146,6 +170,7 @@
 <button type="button" id="contax" class="danger" disabled>Excluir minha conta</button>
 </fieldset>
 <div class="err" id="contaerr" role="alert"></div>
+<a class="lk" href="privacidade.html">Política de privacidade</a>
 <div class="row"><button value="n">Fechar</button></div>
 </form></dialog>
 

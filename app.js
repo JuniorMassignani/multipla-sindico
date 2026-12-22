@@ -884,28 +884,61 @@ S.on(()=>{
 });
 
 // Login, cadastro e aprovação
-let signup=false,me=null;
-function setMode(s){
-  signup=s;$('#lerr').textContent='';
-  $('#lt').textContent=s?'Criar conta':'Entrar';
-  $('#lm').textContent=s?'Depois de criar, o administrador aprova seu acesso.':'Use seu e-mail e senha.';
-  $('#l2').hidden=!s;$('#lgo').textContent=s?'Criar conta':'Entrar';$('#lsw').textContent=s?'Já tenho conta':'Criar conta';
-  $('#lf').pass.autocomplete=s?'new-password':'current-password';
+let modo='entrar',me=null,novaSenha=S.link==='senha';
+const MODOS={
+  entrar:['Entrar','Use seu e-mail e senha.','Entrar','Criar conta'],
+  criar:['Criar conta','Depois de criar, o administrador aprova seu acesso.','Criar conta','Já tenho conta'],
+  senha:['Recuperar senha','Digite seu e-mail. Enviaremos um link para você criar uma nova senha.','Enviar link','Voltar']
+};
+function setMode(m){
+  modo=m;const f=$('#lf'),[t,x,go,sw]=MODOS[m];
+  $('#lerr').textContent=$('#lok').textContent='';
+  $('#lt').textContent=t;$('#lm').textContent=x;$('#lgo').textContent=go;$('#lsw').textContent=sw;
+  $('#l1').hidden=f.pass.disabled=m==='senha';$('#l2').hidden=m!=='criar';$('#lfg').hidden=m!=='entrar';
+  f.pass.autocomplete=m==='criar'?'new-password':'current-password';
 }
-$('#lsw').addEventListener('click',()=>setMode(!signup));
-function screen(n){for(const id of ['login','wait','app'])$('#'+id).hidden=id!==n;const on=n==='app';for(const id of ['who','nav','menub','sec'])$('#'+id).hidden=!on;document.body.classList.toggle('comnav',on);if(!on)menu(false)}
+$('#lsw').addEventListener('click',()=>setMode(modo==='entrar'?'criar':'entrar'));
+$('#lfg').addEventListener('click',()=>{setMode('senha');$('#lf').email.focus()});
+if(S.link==='vencido')$('#lerr').textContent='Este link venceu ou já foi usado. Se precisar, peça outro em "Esqueci a senha".';
+
+// Envia o link de nova senha. Devolve a mensagem de erro, ou vazio se deu certo.
+async function pedeSenha(email){
+  if(!navigator.onLine)return'Para recuperar a senha é preciso internet.';
+  const{error}=await S.sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  if(!error)return'';
+  if(/security purposes/i.test(error.message))return'Você acabou de pedir um link. Espere um minuto e tente de novo.';
+  if(/rate limit/i.test(error.message))return'Muitos pedidos em pouco tempo. Tente de novo daqui a uma hora.';
+  if(/invalid/i.test(error.message)&&!/authorized/i.test(error.message))return'E-mail inválido.';
+  return'Não foi possível enviar o e-mail agora. Tente mais tarde ou fale com a Múltipla: (47) 3268-1951.';
+}
+$('#nf').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,err=$('#nerr'),b=$('#ngo');err.textContent='';
+  if(f.p1.value!==f.p2.value){err.textContent='As senhas não conferem.';return}
+  if(!navigator.onLine){err.textContent='Para trocar a senha é preciso internet.';return}
+  b.disabled=true;
+  const{data,error}=await S.sb.auth.updateUser({password:f.p1.value});b.disabled=false;
+  if(error){err.textContent=/different/i.test(error.message)?'A nova senha precisa ser diferente da atual.':/password/i.test(error.message)?'Senha fraca. Use uma senha maior, com letras e números.':/session|expired|jwt/i.test(error.message)?'O link venceu. Feche esta tela, abra o app e peça outro em "Esqueci a senha".':'Não foi possível salvar agora. Tente de novo.';return}
+  f.reset();novaSenha=false;
+  // o aparelho estava com os dados de outra pessoa: começa limpo
+  const ant=JSON.parse(localStorage.getItem('ms.me')||'null');
+  if(ant&&ant.id!==data.user.id&&!(await S.pending())){localStorage.removeItem('ms.me');localStorage.removeItem('ms.perm');await S.clearLocal()}
+  toast('Senha trocada.');
+  const{data:{session}}=await S.sb.auth.getSession();showApp(session);
+});
+function screen(n){for(const id of ['login','nova','wait','app'])$('#'+id).hidden=id!==n;const on=n==='app';for(const id of ['who','nav','menub','sec'])$('#'+id).hidden=!on;document.body.classList.toggle('comnav',on);if(!on)menu(false)}
 
 async function checkMe(session){
   const cached=JSON.parse(localStorage.getItem('ms.me')||'null');
   if(!navigator.onLine&&cached&&cached.id===session.user.id)return cached;
-  const{data,error}=await S.sb.from('equipe').select('aprovado,admin,nome,abas,condos').eq('user_id',session.user.id).maybeSingle();
+  const{data,error}=await S.sb.from('equipe').select('aprovado,admin,nome,funcao,abas,condos').eq('user_id',session.user.id).maybeSingle();
   if(error)return cached&&cached.id===session.user.id?cached:{id:session.user.id,aprovado:false};
-  const r={id:session.user.id,aprovado:!!(data&&data.aprovado),admin:!!(data&&data.admin),nome:(data&&data.nome)||session.user.email||'',abas:(data&&data.abas)||null,condos:(data&&data.condos)||null};
+  const r={id:session.user.id,aprovado:!!(data&&data.aprovado),admin:!!(data&&data.admin),nome:(data&&data.nome)||session.user.email||'',funcao:(data&&data.funcao)||'',abas:(data&&data.abas)||null,condos:(data&&data.condos)||null};
   localStorage.setItem('ms.me',JSON.stringify(r));return r;
 }
 async function showApp(session){
   if(!session)session=S.savedSession(); // sem internet e com o login vencido: segue com o que está no aparelho
-  if(!session){screen('login');return}
+  if(!session){novaSenha=false;screen('login');return}
+  if(novaSenha){$('#ne').textContent='Conta: '+session.user.email;$('#nu').value=session.user.email;screen('nova');return}
   me=await checkMe(session);
   if(!me.aprovado){screen('wait');return}
   screen('app');$('#teamb').hidden=!me.admin;aplicaPerm();
@@ -916,15 +949,20 @@ async function showApp(session){
   await load();showSync();S.sync();
 }
 $('#lf').addEventListener('submit',async e=>{
-  e.preventDefault();const f=e.target,err=$('#lerr');err.textContent='';
+  e.preventDefault();const f=e.target,err=$('#lerr');err.textContent=$('#lok').textContent='';
+  if(modo==='senha'){
+    const b=$('#lgo');b.disabled=true;err.textContent=await pedeSenha(f.email.value.trim());b.disabled=false;
+    if(!err.textContent)$('#lok').textContent='Se este e-mail tiver conta, o link chega em alguns minutos. Confira também a caixa de spam.';
+    return;
+  }
   if(!navigator.onLine){err.textContent='Para entrar pela primeira vez é preciso internet.';return}
   const email=f.email.value.trim(),password=f.pass.value;
   if(password.length<6){err.textContent='A senha precisa ter pelo menos 6 caracteres.';return}
-  if(signup){
+  if(modo==='criar'){
     if(password!==f.pass2.value){err.textContent='As senhas não conferem.';return}
     const{data,error}=await S.sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
     if(error){err.textContent=/registered/i.test(error.message)?'Este e-mail já tem conta. Use "Já tenho conta".':/rate limit/i.test(error.message)?'Muitos cadastros em pouco tempo. Tente de novo daqui a alguns minutos.':/password/i.test(error.message)?'Senha fraca. Use pelo menos 6 caracteres.':/invalid/i.test(error.message)?'E-mail inválido.':error.message;return}
-    if(!data.session){setMode(false);err.textContent='Conta criada. Abra o e-mail de confirmação que enviamos e depois entre aqui.'}
+    if(!data.session){setMode('entrar');$('#lok').textContent='Conta criada. Abra o e-mail de confirmação que enviamos e depois entre aqui.'}
     f.pass.value=f.pass2.value='';return;
   }
   const{error}=await S.sb.auth.signInWithPassword({email,password});
@@ -935,15 +973,34 @@ async function logout(){
   if(await S.pending()){toast('Ainda há dados para enviar. Conecte-se antes de sair.');return}
   await S.sb.auth.signOut({scope:'local'});localStorage.removeItem('ms.me');await S.clearLocal();location.reload();
 }
-// Minha conta: ver a política e excluir a própria conta (exigência da Google Play)
+// Minha conta: dados da pessoa, nova senha e exclusão da própria conta (exigência da Google Play)
+const FUNCOES={sindico:'Síndico(a)',administrador:'Administrador(a)',colaborador:'Colaborador(a)'};
 async function abreConta(){
   const s=S.savedSession(),n=await S.pending();
-  $('#contae').textContent=s?s.user.email:'';$('#contac').value='';$('#contax').disabled=true;$('#contaerr').textContent='';
+  const em=s?s.user.email:'';
+  $('#contae').value=em;$('#contan').value=me&&me.nome!==em?me.nome||'':'';$('#contaf').value=(me&&me.funcao)||'';
+  for(const id of ['contaperr','contarerr','contarok'])$('#'+id).textContent='';
+  $('#contac').value='';$('#contax').disabled=true;$('#contaerr').textContent='';
   $('#contap').hidden=!n;$('#contap').textContent='Há dados neste aparelho que ainda não foram enviados. Se excluir agora, eles serão perdidos.';
   $('#conta').showModal();
 }
 $('#contab').addEventListener('click',abreConta);
 $('#wconta').addEventListener('click',abreConta);
+$('#contan').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#contas').click()}});
+$('#contas').addEventListener('click',async()=>{
+  const err=$('#contaperr'),b=$('#contas'),nome=$('#contan').value.trim().replace(/\s+/g,' '),funcao=$('#contaf').value;err.textContent='';
+  if(!nome.includes(' ')){err.textContent='Digite seu nome completo.';return}
+  if(!funcao){err.textContent='Escolha sua função.';return}
+  if(!navigator.onLine){err.textContent='Para salvar é preciso internet.';return}
+  b.disabled=true;const{error}=await S.sb.rpc('salvar_meus_dados',{p_nome:nome,p_funcao:funcao});b.disabled=false;
+  if(error){err.textContent='Não foi possível salvar agora. Tente de novo.';return}
+  Object.assign(me,{nome,funcao});localStorage.setItem('ms.me',JSON.stringify(me));$('#contan').value=nome;toast('Dados salvos.');
+});
+$('#contar').addEventListener('click',async()=>{
+  const b=$('#contar'),em=$('#contae').value;$('#contarok').textContent='';b.disabled=true;
+  const m=await pedeSenha(em);b.disabled=false;$('#contarerr').textContent=m;
+  if(!m)$('#contarok').textContent='Link enviado para '+em+'. Confira também a caixa de spam.';
+});
 $('#contac').addEventListener('input',()=>{$('#contax').disabled=$('#contac').value.trim().toUpperCase()!=='EXCLUIR'});
 $('#contac').addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
 $('#contax').addEventListener('click',async()=>{
@@ -968,7 +1025,7 @@ async function team(){
   const{data,error}=await S.sb.from('equipe').select('*').order('created_at');
   if(error){$('#tl').textContent='Não foi possível carregar (precisa de internet).';return}
   teamRows=data;
-  $('#tl').innerHTML=data.map(u=>`<div class="tm" data-id="${esc(u.user_id)}"><span>${esc(u.nome&&u.nome!==u.email?u.nome+' · '+u.email:u.email)}<em>${esc(resumo(u))}</em></span>${u.user_id===me.id?'':`${u.aprovado&&!u.admin?'<button type="button" data-pm="1">Permissões</button>':''}<button type="button" class="${u.aprovado?'':'pri'}" data-ap="${u.aprovado?0:1}">${u.aprovado?'Bloquear':'Aprovar'}</button>`}</div>`).join('');
+  $('#tl').innerHTML=data.map(u=>`<div class="tm" data-id="${esc(u.user_id)}"><span>${esc(u.nome&&u.nome!==u.email?u.nome+' · '+u.email:u.email)}<em>${u.funcao?esc(FUNCOES[u.funcao]||u.funcao)+' · ':''}${esc(resumo(u))}</em></span>${u.user_id===me.id?'':`${u.aprovado&&!u.admin?'<button type="button" data-pm="1">Permissões</button>':''}<button type="button" class="${u.aprovado?'':'pri'}" data-ap="${u.aprovado?0:1}">${u.aprovado?'Bloquear':'Aprovar'}</button>`}</div>`).join('');
 }
 $('#teamb').addEventListener('click',async()=>{$('#tl').textContent='Carregando...';$('#team').showModal();team()});
 $('#tl').addEventListener('click',async e=>{

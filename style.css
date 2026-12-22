@@ -205,3 +205,6 @@ h3[tabindex]:focus{outline:none}
   .comnav #app{padding-left:276px}
 }
 @media(prefers-reduced-motion:reduce){#nav{transition:none}}
+
+.okm{margin:0;font-weight:600;color:#0a6b32}.okm:empty{display:none}
+@media (prefers-color-scheme:dark){.okm{color:#7ddc9f}}
