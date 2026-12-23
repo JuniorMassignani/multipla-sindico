@@ -33,7 +33,7 @@
   function open() {
     if (dbp) return dbp;
     dbp = new Promise((res, rej) => {
-      const r = indexedDB.open('multipla-sindico', 3);
+      const r = indexedDB.open('multipla-sindico', 4);
       r.onupgradeneeded = () => {
         const d = r.result;
         // quem já usa o app só ganha as tabelas novas; o que está no aparelho continua
@@ -84,22 +84,24 @@
   }
 
   // Fotos: guarda o arquivo no aparelho e envia depois.
-  async function putFile(folder, blob) {
-    const path = folder + '/' + uuid() + '.jpg';
-    await tx('files', 'readwrite', s => s.put({ path, blob, uploaded: false }));
+  // PDF de nota vai para outra pasta da nuvem (bucket), com acesso próprio.
+  async function putFile(folder, blob, bucket) {
+    const path = folder + '/' + uuid() + (bucket ? '.pdf' : '.jpg');
+    await tx('files', 'readwrite', s => s.put({ path, blob, bucket, uploaded: false }));
     sync();
     return path;
   }
-  async function fileUrl(path) {
+  async function fileBlob(path, bucket) {
     let f = await tx('files', 'readonly', s => req(s.get(path)));
     if (!f && navigator.onLine) {
-      const { data, error } = await sb.storage.from(C.bucket).download(path);
-      if (error) return '';
-      f = { path, blob: data, uploaded: true };
+      const { data, error } = await sb.storage.from(bucket || C.bucket).download(path);
+      if (error) return null;
+      f = { path, blob: data, bucket, uploaded: true };
       await tx('files', 'readwrite', s => s.put(f));
     }
-    return f ? URL.createObjectURL(f.blob) : '';
+    return f ? f.blob : null;
   }
+  async function fileUrl(path) { const b = await fileBlob(path); return b ? URL.createObjectURL(b) : ''; }
 
   async function pending() {
     const [o, f] = await tx(['outbox', 'files'], 'readonly', (o, f) => Promise.all([req(o.count()), req(f.getAll())]));
@@ -122,7 +124,7 @@
       // 1. fotos pendentes
       const files = (await tx('files', 'readonly', s => req(s.getAll()))).filter(f => !f.uploaded);
       for (const f of files) {
-        const { error } = await sb.storage.from(C.bucket).upload(f.path, f.blob, { contentType: 'image/jpeg', upsert: false });
+        const { error } = await sb.storage.from(f.bucket || C.bucket).upload(f.path, f.blob, { contentType: f.bucket ? 'application/pdf' : 'image/jpeg', upsert: false });
         if (error && !/exists|Duplicate/i.test(error.message)) {
           if (!error.status && !error.statusCode) throw error; // sem rede: tenta tudo de novo depois
           falha = falha || error; continue;
@@ -204,5 +206,5 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { cancela(p => p.tipo === 'dados' && Date.now() - p.em > 20000); sync(); } });
   sb.auth.onAuthStateChange(ev => { if (ev === 'TOKEN_REFRESHED') setTimeout(sync); });
 
-  window.Store = { sb, link, savedSession, busy: () => syncing, uuid, all, get, save, remove, putFile, fileUrl, sync, status, on, pending, clearLocal, resync };
+  window.Store = { sb, link, savedSession, busy: () => syncing, uuid, all, get, save, remove, putFile, fileUrl, fileBlob, sync, status, on, pending, clearLocal, resync };
 })();

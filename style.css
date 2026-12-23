@@ -252,6 +252,15 @@ select:disabled{opacity:.7}
 .xn:hover{text-decoration:underline}
 .xn small{display:block;font-weight:400;color:var(--muted)}
 .xt{font-weight:700;background:var(--pale)}
+/* Emissões de NF */
+.ng{margin-top:0}
+.nh,.nl{grid-template-columns:minmax(0,1fr) 118px 124px 148px}
+.nn small{display:block;font-size:12.5px}
+.nk{min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;font-variant-numeric:tabular-nums}
+.nk:hover{text-decoration:underline}
+.nv{font-weight:700}
+.np button{min-height:36px;width:100%;padding:4px 8px;font-size:14px}
+.nl .fok{padding:4px 8px;font-size:14px}
 /* Controle API Sicredi: uma coluna por etapa */
 .ah,.al{grid-template-columns:minmax(0,1.6fr) repeat(5,minmax(0,1fr));gap:4px 8px}
 .ah span:not(:first-child){text-align:center}
@@ -274,7 +283,11 @@ select:disabled{opacity:.7}
   .fo:empty,.fp:empty{display:none}
   .fp b{display:inline}
   .fexp{margin-left:0;flex-wrap:wrap}
-  .ah{display:none}
+  .ah,.nh{display:none}
+  .nl{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nn{grid-column:1/-1}
+  .nl .nv{grid-column:1/-1;font-size:16px}
+  .nl .fs{grid-column:auto;grid-row:auto}
   .al{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
   .al .fn,.an{grid-column:1/-1;grid-row:auto}
   .an{text-align:left;padding:0 0 4px}

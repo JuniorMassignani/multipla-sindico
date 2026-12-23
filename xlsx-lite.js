@@ -114,5 +114,5 @@
     return parseCSV(txt);
   }
 
-  window.XL = { parseCSV, toCSV, parseXLSX, toXLSX, readFile };
+  window.XL = { parseCSV, toCSV, parseXLSX, toXLSX, readFile, zip };
 })();
