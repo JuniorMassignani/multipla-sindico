@@ -253,11 +253,15 @@ select:disabled{opacity:.7}
 .xn small{display:block;font-weight:400;color:var(--muted)}
 .xt{font-weight:700;background:var(--pale)}
 /* Emissões de NF */
-.ng{margin-top:0}
+.fg2 .act{padding:8px 14px;border-top:1px solid light-dark(#c3cbd3,#2c4f73)}
+.nt2{margin-left:auto;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.ni{min-height:38px;padding:4px 8px;font-weight:700;font-variant-numeric:tabular-nums}
 .nh,.nl{grid-template-columns:minmax(0,1fr) 118px 124px 148px}
 .nn small{display:block;font-size:12.5px}
 .nk{min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;font-variant-numeric:tabular-nums}
 .nk:hover{text-decoration:underline}
+.nk[data-f]{color:var(--emd);font-weight:600}
+.fl.ok .nk[data-f]{color:inherit;text-decoration:underline}
 .nv{font-weight:700}
 .np button{min-height:36px;width:100%;padding:4px 8px;font-size:14px}
 .nl .fok{padding:4px 8px;font-size:14px}
