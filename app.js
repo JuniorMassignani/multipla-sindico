@@ -1035,7 +1035,7 @@ function openNome(n,quadro){
   fgr=n;fgq=quadro;$('#gt').textContent=quadro?'Renomear quadro':'Mudar título';$('#gl').textContent=quadro?'Nome do quadro':'Título da tabela';
   const i=$('#gfrm').grupo;i.maxLength=quadro?40:120;i.value=n;avisaNome();$('#gdlg').showModal();
 }
-function avisaNome(){const g=$('#gfrm').grupo.value.trim(),ha=g!==fgr&&(fgq==='api'?finA.some(a=>a.grupo===g):fgq==='ace'?finE.some(a=>a.grupo===g):fgq?finC.some(f=>f.responsavel===g):finX.some(x=>x.grupo===g));
+function avisaNome(){const g=$('#gfrm').grupo.value.trim(),ha=g!==fgr&&(fgq==='api'?finA.some(a=>a.grupo===g):fgq==='ace'?finE.some(a=>a.grupo===g):fgq==='res'?admD.some(a=>a.grupo===g):fgq?finC.some(f=>f.responsavel===g):finX.some(x=>x.grupo===g));
   $('#gav').textContent=ha?'Já existe '+(fgq?'um quadro':'uma tabela')+' com esse nome. Ao salvar, os dois ficam juntos.':''}
 $('#gfrm').grupo.addEventListener('input',avisaNome);
 $('#gc').addEventListener('click',()=>$('#gdlg').close());
@@ -1044,6 +1044,8 @@ $('#gfrm').addEventListener('submit',async e=>{
   if(g!==fgr&&fgq==='api'){
     for(const a of finA.filter(y=>y.grupo===fgr))await apiSalva(a,{grupo:g});
     if(agr===fgr)agr=g;
+  }else if(g!==fgr&&fgq==='res'){
+    for(const a of admD.filter(y=>y.grupo===fgr)){await admSalva('adm_designacoes',a,{grupo:g});await dPropaga(a.nome,dPessoa(g))}
   }else if(g!==fgr&&fgq==='ace'){
     for(const a of finE.filter(y=>y.grupo===fgr))await aceSalva(a,{grupo:g});
     if(egr===fgr)egr=g;
@@ -1546,10 +1548,10 @@ finExporta('#eexp',()=>'ace'+egr,acePdf,aceXlsx,aceArq);
 
 // ---------- Setor Administrativo ----------
 // Controle de Assembleias, no formato da planilha: o ano inteiro em uma tabela, com edição direto na célula.
-// admA: assembleias; admD: quem da equipe cuida de cada condomínio (só preenche o Responsável) e o aviso do topo
+// admA: assembleias; admD: quem da equipe cuida de cada condomínio (preenche a coluna Responsável) e o aviso do topo
 let dano=null,dgr='',dvis='ass',dmais=false,dpm='',ded=null,dcel=null,dpende=false;
 // [campo, título, tipo de edição, largura, dias antes]; tipo 'ok' liga e desliga com um toque
-const DCOL=[['nome','CONDOMÍNIOS','',190],['grupo','GRUPO','grupo',70],['data','DATA','date',104],['dia','DIA','',92],['tipo','ASS.','tipo',58],['hora','HORA','time',66],['modalidade','MODALIDADE','lista',116],['local','LOCAL','lista',122],['dupla','DUPLA','lista',146],['responsavel','RESPONSÁVEL','lista',124],['mandato','MANDATO','lista',92],['cert','VENC. CERT. DIGITAL','cert',112],['eleicao','ELEIÇÃO','eleicao',82],['aprovado','APROVAÇÃO SÍNDICO','ok',138],['link','LINK MÚLTIPLA OU JR/FINANCEIRO','lista',130],['elevadores','ELEVADOR','num',88],['minuta','MINUTA EDITAL','ok',80],['edital','ENVIO EDITAL E-MAIL','ok',96,45],['env_elevador','ENVIO ELEVADOR','ok',96,45],['env_conselho','ENVIO CONSELHO FISCAL','ok',96,5],['env_demonst','ENVIO DEMONST.','ok',96,2],['env_lembrete','ENVIO LEMBRETE','ok',96,2],['antec_ago','ANTEC. AGO','lista',104],['antec_age','ANTEC. AGE','lista',122],['observacao','QUEM PRESIDE / OBS.','texto',220]];
+const DCOL=[['nome','CONDOMÍNIOS','',190],['grupo','GRUPO','grupo',70],['data','DATA','date',104],['dia','DIA','',92],['tipo','ASS.','tipo',58],['hora','HORA','time',66],['modalidade','MODALIDADE','lista',116],['local','LOCAL','lista',122],['dupla','DUPLA','lista',146],['responsavel','RESPONSÁVEL','resp',124],['mandato','MANDATO','lista',92],['cert','VENC. CERT. DIGITAL','cert',112],['eleicao','ELEIÇÃO','eleicao',82],['aprovado','APROVAÇÃO SÍNDICO','ok',138],['link','LINK MÚLTIPLA OU JR/FINANCEIRO','lista',130],['elevadores','ELEVADOR','num',88],['minuta','MINUTA EDITAL','ok',80],['edital','ENVIO EDITAL E-MAIL','ok',96,45],['env_elevador','ENVIO ELEVADOR','ok',96,45],['env_conselho','ENVIO CONSELHO FISCAL','ok',96,5],['env_demonst','ENVIO DEMONST.','ok',96,2],['env_lembrete','ENVIO LEMBRETE','ok',96,2],['antec_ago','ANTEC. AGO','lista',104],['antec_age','ANTEC. AGE','lista',122],['observacao','QUEM PRESIDE / OBS.','texto',220]];
 const DEXT=['env_conselho','env_demonst','env_lembrete'],DOK=DCOL.filter(c=>c[2]==='ok').map(c=>c[0]);
 const dCols=()=>DCOL.filter(c=>dmais||!DEXT.includes(c[0]));
 const DOPC={grupo:['Alfa','Beta'],tipo:['AGO','AGE'],eleicao:['','Sim','Não','Ver']};
@@ -1562,7 +1564,23 @@ const dDoAno=y=>admA.filter(a=>a.data?a.data.startsWith(y):y===dIni()).sort(dOrd
 // abre no ano da próxima assembleia
 const dIni=()=>(admA.filter(a=>a.data&&a.data>=today()).map(a=>a.data).sort()[0]||today()).slice(0,4);
 const dAviso=()=>admD.find(a=>a.grupo==='AVISO');
-const dResp=nome=>{const k=dN(nome),a=admA.filter(x=>x.responsavel&&dN(x.nome)===k).sort(dOrd).pop();if(a)return a.responsavel;const d=admD.find(x=>x.grupo!=='AVISO'&&dN(x.nome)===k);return d?d.grupo.replace(/^grupo\s*\d+\s*-\s*/i,''):null};
+// Responsáveis: o quadro pode se chamar "Grupo 1 - NOME"; na tabela aparece só o nome
+const dPessoa=g=>g.replace(/^grupo\s*\d+\s*-\s*/i,'').trim();
+const dDes=nome=>admD.find(x=>x.grupo!=='AVISO'&&dN(x.nome)===dN(nome));
+const dResp=nome=>{const d=dDes(nome);return d?dPessoa(d.grupo):null};
+const desGrupos=()=>[...new Set(admD.filter(a=>a.grupo!=='AVISO').map(a=>a.grupo))].sort((a,b)=>/^grupo/i.test(b)-/^grupo/i.test(a)||a.localeCompare(b,'pt-BR',{numeric:true}));
+const desLinhas=g=>admD.filter(a=>a.grupo===g).sort((a,b)=>porOrdem(a,b)||a.nome.localeCompare(b.nome,'pt-BR',{numeric:true}));
+const dQuadro=p=>desGrupos().find(g=>dN(g)===dN(p)||dN(dPessoa(g))===dN(p))||p; // aceita "Nome" ou "Grupo 1 - Nome"
+// leva o responsável para a tabela: só de hoje em diante, para não mudar o que já aconteceu
+async function dPropaga(nome,pessoa){const k=dN(nome),h=today();for(const a of admA)if(dN(a.nome)===k&&(!a.data||a.data>=h)&&(a.responsavel||null)!==(pessoa||null))await admSalva('adm_assembleias',a,{responsavel:pessoa||null})}
+const desFim=g=>Math.max(0,...admD.filter(y=>y.grupo===g).map(y=>y.ordem||0))+1;
+// troca feita pela própria tabela: muda na lista de Responsáveis e em todas as assembleias do condomínio
+async function dDesigna(nome,pessoa){
+  const d=dDes(nome);
+  if(!pessoa){if(d)await S.remove('adm_designacoes',d.id);await dPropaga(nome,null);return}
+  const g=dQuadro(pessoa);if(!d||d.grupo!==g)await admSalva('adm_designacoes',d||{nome,sindico:null,deleted:false},{grupo:g,ordem:desFim(g)});
+  await dPropaga(nome,dPessoa(g));
+}
 const dCert=a=>a.cert_venc?dBr(a.cert_venc):a.cert_nota||'';
 const dVal=(a,k)=>k==='dia'?(a.data?DIAS[dSem(a.data)]:''):k==='cert'?dCert(a):k==='data'?(a.data?dBr(a.data):''):k==='grupo'?a.grupo.toUpperCase():a[k]==null?'':String(a[k]);
 async function admSalva(t,a,patch){const r={...a,...patch};delete r._local;await S.save(t,r)}
@@ -1579,9 +1597,9 @@ function renderAdm(){
   // editando uma célula: espera terminar para não perder o que está sendo digitado
   if(dcel){dpende=true;return}
   dpende=false;if(!dano)dano=dIni();
-  const imp=dvis==='imp',q=semAc($('#dq').value).trim().toLowerCase(),acha=a=>!q||semAc([a.nome,a.dupla,a.responsavel,a.observacao,a.local].join(' ')).toLowerCase().includes(q);
+  const imp=dvis==='imp',res=dvis==='res',q=semAc($('#dq').value).trim().toLowerCase(),acha=a=>!q||semAc([a.nome,a.dupla,a.responsavel,a.observacao,a.local].join(' ')).toLowerCase().includes(q);
   for(const b of $('#dvis').children){b.classList.toggle('on',b.dataset.v===dvis);b.setAttribute('aria-pressed',b.dataset.v===dvis)}
-  $('#dass').hidden=imp;$('#dimp').hidden=!imp;$('#dref b').textContent=dano;$('#dmais').checked=dmais;
+  $('#dass').hidden=imp||res;$('#dimp').hidden=!imp;$('#dres').hidden=!res;$('#dref').hidden=$('#dgr').hidden=res;$('#dq').placeholder=res?'Buscar condomínio, responsável ou síndico':'Buscar condomínio ou responsável';if(res){renderRes(q);return}$('#dref b').textContent=dano;$('#dmais').checked=dmais;
   const l=dDoAno(dano),base=imp?l.filter(a=>a.data&&a.aprovado):l,n=g=>base.filter(a=>!g||a.grupo===g).length;
   $('#dgr').innerHTML=['','Alfa','Beta'].map(g=>`<button type="button" data-r="${g}" class="${g===dgr?'on':''}" aria-pressed="${g===dgr}">${g||'Todos'} <small>${n(g)}</small></button>`).join('');
   if(imp){renderImp(acha);return}
@@ -1612,7 +1630,8 @@ $('#dlist').addEventListener('click',async e=>{
   if(tp==='ok'){
     await admSalva('adm_assembleias',a,{[k]:!a[k]});await load();dFoca(id,k);
     if(k==='aprovado')finSalvo(a.nome+(a[k]?': volta a ficar a confirmar':a.data?': confirmada e já está na Impressão da Tabela':': confirmada. Falta a data para entrar na impressão'));return}
-  dEdita(b,tp,k==='cert'?dCert(a):k==='grupo'?a.grupo:a[k]==null?'':String(a[k]),tp==='lista'?[...new Set(admA.map(x=>x[k]).filter(Boolean))].sort((p,q)=>p.localeCompare(q,'pt-BR',{numeric:true})):[],async v=>{
+  dEdita(b,tp,k==='cert'?dCert(a):k==='grupo'?a.grupo:a[k]==null?'':String(a[k]),tp==='resp'?desGrupos().map(dPessoa):tp==='lista'?[...new Set(admA.map(x=>x[k]).filter(Boolean))].sort((p,q)=>p.localeCompare(q,'pt-BR',{numeric:true})):[],async v=>{
+    if(k==='responsavel'){const n=v.trim(),y=admA.find(x=>x.id===id)||a;await dDesigna(a.nome,n);if(y.data&&y.data<today())await admSalva('adm_assembleias',y,{responsavel:n?dPessoa(dQuadro(n)):null});finSalvo(n?a.nome+' agora é de '+dPessoa(dQuadro(n)):a.nome+' ficou sem responsável');return}
     const p=dLe(k,v);if(p)await admSalva('adm_assembleias',admA.find(x=>x.id===id)||a,p)},id,k);
 });
 // texto digitado -> campos da linha; erro com a explicação quando não serve
@@ -1652,7 +1671,7 @@ $('#dcop').addEventListener('click',()=>{
   $('#askt').textContent='Copiar para '+y+'?';$('#askp').textContent=`${l.length===1?'1 AGO':l.length+' AGOs'} de ${y-1} ${l.length===1?'entra':'entram'} em ${y} no mesmo dia e mês, a confirmar e sem os OKs. As AGEs não são copiadas.`;
   const d=$('#ask'),ok=$('#askok');ok.textContent='Copiar';d.returnValue='';d.showModal();
   d.onclose=async()=>{ok.textContent='Excluir';if(d.returnValue!=='y')return;
-    for(const a of l){const r={...a,id:await detId('adm|'+a.id+'|'+y),data:y+(a.data.slice(4)==='-02-29'?'-02-28':a.data.slice(4)),realizada:false,deleted:false};
+    for(const a of l){const r={...a,id:await detId('adm|'+a.id+'|'+y),data:y+(a.data.slice(4)==='-02-29'?'-02-28':a.data.slice(4)),responsavel:dResp(a.nome),realizada:false,deleted:false};
       for(const k of DOK)r[k]=false;for(const k of ['_local','created_at','updated_at','updated_by'])delete r[k];await S.save('adm_assembleias',r)}
     await load();finSalvo(l.length+(l.length===1?' copiada':' copiadas')+' para '+y)};
 });
@@ -1661,7 +1680,7 @@ const DCP=['nome','grupo','tipo','data','hora','modalidade','local','dupla','res
 function openAss(a){
   ded=a;const x=$('#dfrm');x.reset();$('#derr').textContent='';$('#dt2').textContent=a?a.nome:'Nova assembleia';$('#ddel').hidden=!a;
   const lista=(id,k)=>$(id).innerHTML=[...new Set(admA.map(y=>y[k]).filter(Boolean))].sort((p,q)=>p.localeCompare(q,'pt-BR')).map(v=>`<option value="${esc(v)}">`).join('');
-  lista('#dln','nome');lista('#dlm','modalidade');lista('#dll','local');lista('#dld','dupla');lista('#dlr','responsavel');
+  lista('#dln','nome');lista('#dlm','modalidade');lista('#dll','local');lista('#dld','dupla');$('#dlr').innerHTML=desGrupos().map(g=>`<option value="${esc(dPessoa(g))}">`).join('');
   if(a){for(const n of DCP)if(a[n]!=null)x[n].value=a[n];x.cert.value=dCert(a)}else if(dgr)x.grupo.value=dgr;
   $('#ddlg').showModal();
 }
@@ -1672,13 +1691,46 @@ $('#dfrm').addEventListener('submit',async e=>{
   if(!r.nome){err.textContent='Informe o condomínio.';return}
   if(x.data.validity.badInput||x.hora.validity.badInput){err.textContent='Confira a data e a hora.';return}
   try{for(const k of ['data','hora','elevadores','cert'])Object.assign(r,dLe(k,x[k].value))}catch(e2){err.textContent=e2.message;return}
-  // o responsável vem da designação da equipe; dá para trocar
-  if(!ded&&!r.responsavel)r.responsavel=dResp(r.nome);
+  // o responsável vem da lista de Responsáveis; trocar aqui muda lá também
+  const pes=r.responsavel,muda=ded?(pes||null)!==(ded.responsavel||null):!!pes&&pes!==dResp(r.nome);r.responsavel=pes?dPessoa(dQuadro(pes)):ded?null:dResp(r.nome);
   const novo=!ded;await admSalva('adm_assembleias',ded||{realizada:false,deleted:false,...Object.fromEntries(DOK.map(k=>[k,false]))},r);
+  if(muda)await dDesigna(r.nome,pes);
   $('#ddlg').close();if(novo&&r.data)dano=r.data.slice(0,4);await load();finSalvo('Salvo');
 });
 $('#ddel').addEventListener('click',()=>{const a=ded;$('#ddlg').close();$('#askt').textContent='Excluir a assembleia?';$('#askp').textContent=a.nome+(a.data?' ('+dBr(a.data)+')':'')+' sai do controle.';
   const d=$('#ask');d.returnValue='';d.showModal();d.onclose=async()=>{if(d.returnValue!=='y')return;await S.remove('adm_assembleias',a.id);await load();finSalvo('Excluído')}});
+
+// Responsáveis: um quadro por pessoa, como na aba Designação da planilha
+function renderRes(q){
+  const acha=(...t)=>!q||semAc(t.join(' ')).toLowerCase().includes(q),tem=new Set(admD.filter(a=>a.grupo!=='AVISO').map(a=>dN(a.nome))),sem=new Map();
+  for(const a of [...admA].sort((x,y)=>x.nome.localeCompare(y.nome,'pt-BR')))if(!tem.has(dN(a.nome))&&acha(a.nome,'sem responsável'))sem.set(dN(a.nome),a.nome);
+  const gs=desGrupos().map((g,i)=>[g,desLinhas(g).filter(a=>acha(a.nome,a.sindico||'',g)),i]).filter(x=>x[1].length);
+  $('#gdl').innerHTML=(sem.size?`<section class="gs"><h2>Sem responsável <small>${sem.size}</small></h2><div>${[...sem.values()].map(n=>`<button type="button" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div></section>`:'')+
+  `<div class="gq">${gs.map(([g,l,i])=>`<table class="gt g${i%5}"><thead><tr><th scope="col"><button type="button" data-ren="${esc(g)}" title="Trocar o nome" aria-label="Trocar o nome de ${esc(g)}">${esc(g)} <small>${l.length}</small></button></th><th scope="col">Síndico</th></tr></thead><tbody>${l.map(a=>`<tr><td><button type="button" data-id="${esc(a.id)}">${esc(a.nome)}</button></td><td>${esc(a.sindico||'')}</td></tr>`).join('')}</tbody></table>`).join('')}</div>`;
+  if(!gs.length&&!sem.size)$('#gdl').innerHTML=`<div class="empty">${q?'Nada encontrado.':'Nenhum responsável cadastrado.'}</div>`;
+}
+let gded=null;
+function openDes(a,nome){
+  gded=a;const x=$('#gdfrm');x.reset();$('#gderr').textContent='';$('#gdt').textContent=a?a.nome:nome||'Novo condomínio';$('#gddel').hidden=!a;
+  $('#gdn').innerHTML=[...new Map(admA.map(y=>[dN(y.nome),y.nome])).values()].sort((p,q)=>p.localeCompare(q,'pt-BR')).map(n=>`<option value="${esc(n)}">`).join('');
+  $('#gdp').innerHTML=desGrupos().map(g=>`<option value="${esc(dPessoa(g))}">`).join('');
+  x.nome.value=a?a.nome:nome||'';x.pessoa.value=a?dPessoa(a.grupo):'';x.sindico.value=a&&a.sindico||'';$('#gddlg').showModal();
+}
+$('#gdl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.dataset.ren?openNome(b.dataset.ren,'res'):openDes(b.dataset.id?admD.find(a=>a.id===b.dataset.id):null,b.dataset.n)});
+$('#gdnew').addEventListener('click',()=>openDes(null));
+$('#gdc').addEventListener('click',()=>$('#gddlg').close());
+$('#gdfrm').addEventListener('submit',async e=>{
+  e.preventDefault();const x=e.target,nome=x.nome.value.trim(),pes=x.pessoa.value.trim(),err=$('#gderr');
+  if(!dN(nome)){err.textContent='Informe o condomínio.';return}
+  if(!pes){err.textContent='Informe o responsável.';return}
+  const ja=dDes(nome);if(ja&&(!gded||ja.id!==gded.id)){err.textContent=ja.nome+' já está com '+dPessoa(ja.grupo)+'. Toque nele na lista para trocar.';return}
+  const g=dQuadro(pes),velho=gded&&dN(gded.nome)!==dN(nome)?gded.nome:null;
+  await admSalva('adm_designacoes',gded||{deleted:false},{nome,sindico:x.sindico.value.trim()||null,grupo:g,ordem:gded&&gded.grupo===g?gded.ordem:desFim(g)});
+  if(velho)await dPropaga(velho,null);await dPropaga(nome,dPessoa(g));
+  $('#gddlg').close();await load();finSalvo('Salvo. A tabela já está atualizada');
+});
+$('#gddel').addEventListener('click',()=>{const a=gded;$('#gddlg').close();$('#askt').textContent='Excluir da lista?';$('#askp').textContent=a.nome+' fica sem responsável nas assembleias de hoje em diante.';
+  const d=$('#ask');d.returnValue='';d.showModal();d.onclose=async()=>{if(d.returnValue!=='y')return;await dDesigna(a.nome,null);await load();finSalvo('Excluído')}});
 
 // Impressão da Tabela: cronograma das confirmadas, por mês e time, em ordem de data
 const DIMP=['CONDOMÍNIO','DATA','DIA','*','LOCAL','HORA','TIPO','RESP.'];
