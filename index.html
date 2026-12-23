@@ -136,10 +136,9 @@
 <button type="button" id="anew">+ Condomínio neste controle</button>
 </div>
 <div class="wrap" id="fnf" hidden>
-<div class="ftop"><label class="chk"><input type="checkbox" id="npend"> Só as que faltam emitir</label><span class="fexp" id="nexp"></span></div>
+<div class="ftop"><div class="seg2" id="nemp" role="group" aria-label="Empresa"></div><label class="chk"><input type="checkbox" id="npend"> Só as que faltam emitir</label><span class="fexp" id="nexp"></span></div>
 <p class="ftot" id="ntot" role="status"></p><div class="prog fpr"><i id="nprog"></i></div>
 <div id="nlist"></div>
-<button type="button" id="nadd">+ Condomínio que recebe nota</button>
 </div>
 </main>
 </div>
@@ -360,7 +359,9 @@
 <dialog id="ndlg"><form id="nfrm" novalidate>
 <h3 id="nt" tabindex="-1" autofocus></h3>
 <label id="ncl">Condomínio<select name="condo"></select></label>
-<label>Valor da nota (R$)<input name="valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+<label id="nsl">Seguradora<input name="nome" maxlength="120" autocomplete="off"></label>
+<label id="njl">CNPJ<input name="cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off"></label>
+<label id="nvl">Valor da nota (R$)<input name="valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
 <label>Observação<input name="observacao" autocomplete="off"></label>
 <label id="nnl"><span id="nnt">Número da nota</span><input name="numero" inputmode="numeric" autocomplete="off"></label>
 <p class="muted" id="nok"></p>
