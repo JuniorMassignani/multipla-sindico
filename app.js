@@ -4,7 +4,7 @@ const FIELDS = [['cnpj','CNPJ'],['endereco','Endereço'],['cidade','Cidade / UF'
 const CARD = ['cnpj','endereco','cidade','cep','obs'];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let condos = [], manuts = [], aptos = [], leits = [], finC = [], finM = [], finX = [], finA = [], nfC = [], nfM = [], nfS = [], nfN = [], editing = null;
+let condos = [], manuts = [], aptos = [], leits = [], finC = [], finM = [], finX = [], finA = [], nfC = [], nfM = [], nfS = [], nfN = [], finE = [], editing = null;
 
 function maskCnpj(v){const d=v.replace(/\D/g,'').slice(0,14);return d.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1/$2').replace(/(\d{4})(\d)/,'$1-$2')}
 // telefone (__) _____-____ ; se tiver letras (ex.: e-mail antigo) não mexe
@@ -26,8 +26,8 @@ function ficha(c){
 }
 
 // permissões da pessoa (Equipe): abas visíveis e condomínios liberados (admin vê tudo)
-// partes do Setor Financeiro: 'fin' = Envio Mensal Balancetes, 'finc' = Contas Pool/Acerto, 'fina' = Controle API Sicredi, 'finn' = Emissões de NF
-const ABAS=['cad','man','relm','lei','rell','fin','finc','fina','finn'];
+// partes do Setor Financeiro: 'fin' = Envio Mensal Balancetes, 'finc' = Contas Pool/Acerto, 'fina' = Controle API Sicredi, 'finn' = Emissões de NF, 'fine' = Acesso Manut Elevador
+const ABAS=['cad','man','relm','lei','rell','fin','finc','fina','finn','fine'];
 // 'rel' era a aba única de Relatórios: quem tinha ela continua vendo as duas novas
 const expAbas=a=>a?a.flatMap(t=>t==='rel'?['relm','rell']:[t]):a;
 // o Financeiro só aparece para Adm Master ou para quem tem um perfil com ele: acesso antigo (sem perfil) não inclui
@@ -35,7 +35,7 @@ const minhasAbas=()=>!me||me.admin?ABAS:!me.abas||!me.abas.length?ABAS.filter(t=
 const condoOk=id=>!me||me.admin||!me.condos||me.condos.includes(id);
 function aplicaPerm(){const ab=[...new Set(minhasAbas().map(t=>t.startsWith('fin')?'fin':t))];for(const b of document.querySelectorAll('nav .tab'))b.hidden=!ab.includes(b.dataset.tab);
   if(!ab.includes(tab))showTab(ab[0]);$('#add').hidden=!!(me&&!me.admin&&me.condos)}
-async function load(){ condos = (await S.all('condominios')).filter(c=>condoOk(c.id)); manuts = (await S.all('manutencoes')).filter(r=>condoOk(r.condominio_id)); aptos = (await S.all('apartamentos')).filter(r=>condoOk(r.condominio_id)); leits = (await S.all('leituras')).filter(r=>condoOk(r.condominio_id)); finC = (await S.all('fin_condominios')).filter(r=>condoOk(r.id)); finM = (await S.all('fin_mensal')).filter(r=>condoOk(r.condominio_id)); finX = await S.all('fin_contas'); finA = await S.all('fin_api'); nfC = (await S.all('fin_nf_condominios')).filter(r=>condoOk(r.id)); nfM = (await S.all('fin_nf')).filter(r=>condoOk(r.condominio_id)); nfS = await S.all('fin_nf_clientes'); nfN = await S.all('fin_nf_seguros'); render(); renderMan(); renderLei(); if(tab==='relm'||tab==='rell')renderRel(); if(tab==='fin')renderFin(); if($('#lgrid').open)drawGrid(); }
+async function load(){ condos = (await S.all('condominios')).filter(c=>condoOk(c.id)); manuts = (await S.all('manutencoes')).filter(r=>condoOk(r.condominio_id)); aptos = (await S.all('apartamentos')).filter(r=>condoOk(r.condominio_id)); leits = (await S.all('leituras')).filter(r=>condoOk(r.condominio_id)); finC = (await S.all('fin_condominios')).filter(r=>condoOk(r.id)); finM = (await S.all('fin_mensal')).filter(r=>condoOk(r.condominio_id)); finX = await S.all('fin_contas'); finA = await S.all('fin_api'); nfC = (await S.all('fin_nf_condominios')).filter(r=>condoOk(r.id)); nfM = (await S.all('fin_nf')).filter(r=>condoOk(r.condominio_id)); nfS = await S.all('fin_nf_clientes'); nfN = await S.all('fin_nf_seguros'); finE = await S.all('fin_acessos'); render(); renderMan(); renderLei(); if(tab==='relm'||tab==='rell')renderRel(); if(tab==='fin')renderFin(); if($('#lgrid').open)drawGrid(); }
 
 function render(){
   const q=$('#q').value.trim().toLowerCase();
@@ -875,7 +875,7 @@ async function pdfFotos(c,ref,prog){
 // ---------- Setor Financeiro ----------
 // finC: condomínios do controle (o que se repete todo mês); finM: situação de cada mês; finX: contas Pool/Acerto; finA: etapas da API Sicredi
 let fref=null,fsec='ctl',fresp='',fpend=false,fed=null,fce=null,fgr='',fgq=false;
-const FSEC={ctl:'fin',cts:'finc',api:'fina',nf:'finn'}; // sub-aba e a permissão dela no perfil
+const FSEC={ctl:'fin',cts:'finc',api:'fina',nf:'finn',ace:'fine'}; // sub-aba e a permissão dela no perfil
 // ordem da tela e das exportações: '' = a da planilha, 'nome' ou 'status' (em aberto primeiro); com '-' na frente, ao contrário
 let ford=localStorage.getItem('ms.ford')||'';
 const finMes=(id,ref)=>finM.find(m=>m.condominio_id===id&&m.referencia===ref);
@@ -899,9 +899,9 @@ function renderFin(){
   const parcial=!!(me&&!me.admin&&me.condos); // vê só alguns condomínios: renomear pegaria só parte do quadro
   const ctl=fsec==='ctl',q=semAc($('#fq').value).trim().toLowerCase(),acha=(...t)=>!q||semAc(t.join(' ')).toLowerCase().includes(q);
   for(const b of $('#fsec').children){b.hidden=!pode.includes(b.dataset.fs);b.classList.toggle('on',b.dataset.fs===fsec);b.setAttribute('aria-pressed',b.dataset.fs===fsec)}
-  $('#fctl').hidden=!ctl;$('#fcts').hidden=fsec!=='cts';$('#fapi').hidden=fsec!=='api';$('#fnf').hidden=fsec!=='nf';$('#fref').hidden=!ctl&&fsec!=='nf';
-  $('#fq').placeholder=fsec==='cts'?'Buscar conta':fsec==='nf'?'Buscar condomínio ou seguradora':'Buscar condomínio';
-  if(!ctl){fsec==='api'?renderApi(acha):fsec==='nf'?renderNf(acha):renderContas(acha);return}
+  $('#fctl').hidden=!ctl;$('#fcts').hidden=fsec!=='cts';$('#fapi').hidden=fsec!=='api';$('#fnf').hidden=fsec!=='nf';$('#face').hidden=fsec!=='ace';$('#fref').hidden=!ctl&&fsec!=='nf';
+  $('#fq').placeholder=fsec==='cts'?'Buscar conta':fsec==='nf'?'Buscar condomínio ou seguradora':fsec==='ace'?'Buscar condomínio ou empresa':'Buscar condomínio';
+  if(!ctl){fsec==='api'?renderApi(acha):fsec==='nf'?renderNf(acha):fsec==='ace'?renderAce(acha):renderContas(acha);return}
   $('#fref b').textContent=refName(fref);
   const todas=finLinhas(fref),rs=finResps().filter(r=>todas.some(x=>x.f.responsavel===r));if(fresp&&!rs.includes(fresp))fresp='';
   const conta=r=>{const l=todas.filter(x=>!r||x.f.responsavel===r);return l.filter(x=>x.ok).length+'/'+l.length};
@@ -937,7 +937,7 @@ async function finOk(id){
   const d=$('#ask');d.returnValue='';d.showModal();d.addEventListener('close',()=>{$('#askok').textContent='Excluir'},{once:true});
   d.onclose=async()=>{if(d.returnValue!=='y')return;await finSalvaMes(id,ref,{ok:false,ok_em:null,ok_por:null,observacao:null});await load();finSalvo('OK retirado')};
 }
-$('#fsec').addEventListener('click',e=>{const b=e.target.closest('[data-fs]');if(b){fsec=b.dataset.fs;$('#fq').value='';renderFin()}});
+$('#fsec').addEventListener('click',e=>{const b=e.target.closest('[data-fs]');if(b){fsec=b.dataset.fs;ever.clear();$('#fq').value='';renderFin()}});
 $('#fq').addEventListener('input',renderFin);
 $('#fref').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;const anda=+b.dataset.mv>0?nextRef:prevRef;if(fsec==='nf')nref=anda(nref);else fref=anda(fref);renderFin()});
 $('#fres').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){fresp=b.dataset.r;renderFin()}});
@@ -1033,7 +1033,7 @@ function openNome(n,quadro){
   fgr=n;fgq=quadro;$('#gt').textContent=quadro?'Renomear quadro':'Mudar título';$('#gl').textContent=quadro?'Nome do quadro':'Título da tabela';
   const i=$('#gfrm').grupo;i.maxLength=quadro?40:120;i.value=n;avisaNome();$('#gdlg').showModal();
 }
-function avisaNome(){const g=$('#gfrm').grupo.value.trim(),ha=g!==fgr&&(fgq==='api'?finA.some(a=>a.grupo===g):fgq?finC.some(f=>f.responsavel===g):finX.some(x=>x.grupo===g));
+function avisaNome(){const g=$('#gfrm').grupo.value.trim(),ha=g!==fgr&&(fgq==='api'?finA.some(a=>a.grupo===g):fgq==='ace'?finE.some(a=>a.grupo===g):fgq?finC.some(f=>f.responsavel===g):finX.some(x=>x.grupo===g));
   $('#gav').textContent=ha?'Já existe '+(fgq?'um quadro':'uma tabela')+' com esse nome. Ao salvar, os dois ficam juntos.':''}
 $('#gfrm').grupo.addEventListener('input',avisaNome);
 $('#gc').addEventListener('click',()=>$('#gdlg').close());
@@ -1042,6 +1042,9 @@ $('#gfrm').addEventListener('submit',async e=>{
   if(g!==fgr&&fgq==='api'){
     for(const a of finA.filter(y=>y.grupo===fgr))await apiSalva(a,{grupo:g});
     if(agr===fgr)agr=g;
+  }else if(g!==fgr&&fgq==='ace'){
+    for(const a of finE.filter(y=>y.grupo===fgr))await aceSalva(a,{grupo:g});
+    if(egr===fgr)egr=g;
   }else if(g!==fgr&&fgq){
     for(const f of finC.filter(y=>y.responsavel===fgr)){const r={...f,responsavel:g};delete r._local;await S.save('fin_condominios',r)}
     if(fresp===fgr)fresp=g;
@@ -1394,6 +1397,151 @@ async function nfPdf(){
 }
 finExporta('#nexp',()=>'nf'+nref+nemp,nfPdf,nfXlsx,nfArq);
 
+// Acesso Manut Elevador: onde e como buscar o boleto de manutenção de cada condomínio.
+//   tipo 'condo' = uma linha do quadro; tipo 'portal' = site e acesso geral de uma empresa, que serve para todos os grupos
+let egr='',eed=null,etp='condo',eab=innerWidth>=700; // eab: portais abertos (no celular começam fechados, para o quadro aparecer logo)
+const ever=new Set(); // senhas que a pessoa pediu para ver
+const aceGrupos=()=>[...new Set(finE.filter(a=>a.tipo==='condo').map(a=>a.grupo))].sort((a,b)=>/^contas/i.test(a)-/^contas/i.test(b)||a.localeCompare(b,'pt-BR'));
+const aceLinhas=g=>finE.filter(a=>a.tipo==='condo'&&(!g||a.grupo===g)).sort((a,b)=>(a.vencimento??99)-(b.vencimento??99)||porOrdem(a,b)||a.nome.localeCompare(b.nome,'pt-BR',{numeric:true}));
+const acePortais=()=>finE.filter(a=>a.tipo==='portal').sort((a,b)=>!!b.site-!!a.site||a.empresa.localeCompare(b.empresa,'pt-BR'));
+async function aceSalva(a,patch){const r={...a,...patch};delete r._local;await S.save('fin_acessos',r)}
+const aceSenha=a=>!a.senha?'':`<code>${ever.has(a.id)?esc(a.senha):'••••••'}</code><button type="button" data-f="ver" aria-pressed="${ever.has(a.id)}" aria-label="${ever.has(a.id)?'Esconder':'Mostrar'} a senha de ${esc(a.nome||a.empresa)}">${ever.has(a.id)?'Esconder':'Mostrar'}</button><button type="button" data-f="cs" aria-label="Copiar a senha de ${esc(a.nome||a.empresa)}">Copiar</button>`;
+function renderAce(acha){
+  const gs=aceGrupos();if(egr&&!gs.includes(egr))egr='';
+  $('#eres').innerHTML=['',...gs].map(g=>`<button type="button" data-r="${esc(g)}" class="${g===egr?'on':''}" aria-pressed="${g===egr}">${esc(g||'Todos')} <small>${aceLinhas(g).length}</small></button>`).join('');
+  $('#eexp').innerHTML=finBotoes(aceLinhas(egr).length);
+  const vis=aceLinhas(egr).filter(a=>acha(a.nome,a.empresa,a.dados||'',a.observacao||'')),ps=acePortais().filter(a=>acha(a.empresa,a.observacao||''));
+  $('#elist').innerHTML=(ps.length?`<details class="fg2 epd"${eab||$('#fq').value.trim()?' open':''}><summary>Portais das empresas <small>${ps.length}</small></summary><div class="eps">${ps.map(a=>`<div class="epc" data-id="${esc(a.id)}"><button type="button" class="fn" data-f="ed" title="Editar">${esc(a.empresa)}</button>
+${/^https?:\/\//i.test(a.site||'')?`<a href="${esc(a.site)}" target="_blank" rel="noopener noreferrer">Abrir o portal</a>`:a.site?`<p>${esc(a.site)}</p>`:''}
+${a.login?`<div class="es"><span>Login: ${esc(a.login)}</span><button type="button" data-f="cl" aria-label="Copiar o login de ${esc(a.empresa)}">Copiar</button></div>`:''}${a.senha?`<div class="es"><span>Senha:</span>${aceSenha(a)}</div>`:''}${a.observacao?`<p>${esc(a.observacao)}</p>`:''}</div>`).join('')}</div></details>`:'')+
+  gs.filter(g=>vis.some(a=>a.grupo===g)).map(g=>`<section class="fg2"><h2>${esc(g)}<button type="button" class="ren" data-ren="${esc(g)}" aria-label="Renomear o quadro ${esc(g)}">Renomear</button></h2>
+<div class="fh eh"><span>Condomínio</span><span>Empresa</span><span>Venc.</span><span>Valor</span><span>Dados para retirar o boleto</span><span>Senha</span></div>
+${vis.filter(a=>a.grupo===g).map(a=>`<div class="fl el" data-id="${esc(a.id)}">
+<button type="button" class="fn" data-f="ed" title="Editar">${esc(a.nome)}${a.observacao?`<small>${esc(a.observacao)}</small>`:''}</button>
+<div>${esc(a.empresa)}</div><div class="ev">${a.vencimento?`<span class="ek">Dia </span>${a.vencimento}`:''}</div><div class="ev">${a.valor?`<span class="ek">R$ </span>${esc(a.valor)}`:''}</div>
+<div class="ed">${esc(a.dados||'')}</div><div class="es">${aceSenha(a)}</div></div>`).join('')}</section>`).join('')||`<div class="empty">${finE.length?'Nada encontrado.':'Nenhum acesso cadastrado. Toque em Importar planilha para trazer todos de uma vez.'}</div>`;
+}
+$('#eres').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){egr=b.dataset.r;renderFin()}});
+$('#elist').addEventListener('click',e=>{
+  const m=e.target.closest('summary');if(m){eab=!m.parentElement.open;return}
+  const n=e.target.closest('[data-ren]');if(n){openNome(n.dataset.ren,'ace');return}
+  const b=e.target.closest('[data-f]');if(!b)return;const k=b.dataset.f,a=finE.find(x=>x.id===b.closest('[data-id]').dataset.id);if(!a)return;
+  if(k==='ed')openAce(a,a.tipo);else if(k==='cs')copy(a.senha);else if(k==='cl')copy(a.login);
+  else{ever.has(a.id)?ever.delete(a.id):ever.add(a.id);renderFin();const v=$('#elist').querySelector(`[data-id="${CSS.escape(a.id)}"] [data-f=ver]`);if(v)v.focus()}
+});
+function openAce(a,tipo){
+  eed=a;etp=tipo;const x=$('#efrm'),c=tipo==='condo';x.reset();$('#eerr').textContent='';$('#et').textContent=a?(c?a.nome:a.empresa):c?'Novo acesso':'Novo portal de empresa';$('#edel').hidden=!a;
+  for(const el of x.querySelectorAll('.ec'))el.hidden=!c;for(const el of x.querySelectorAll('.ep'))el.hidden=c;
+  $('#eol').textContent=c?'Observação':'Como retirar o boleto';
+  $('#egs').innerHTML=aceGrupos().map(g=>`<option value="${esc(g)}">`).join('');
+  $('#ees').innerHTML=[...new Set(finE.map(y=>y.empresa))].sort((p,q)=>p.localeCompare(q,'pt-BR')).map(g=>`<option value="${esc(g)}">`).join('');
+  for(const n of ['nome','grupo','empresa','vencimento','valor','dados','site','login','senha','observacao'])x[n].value=a&&a[n]!=null?a[n]:n==='grupo'&&!a?egr:'';
+  $('#edlg').showModal();
+}
+$('#enew').addEventListener('click',()=>openAce(null,'condo'));
+$('#epor').addEventListener('click',()=>openAce(null,'portal'));
+$('#ec').addEventListener('click',()=>$('#edlg').close());
+$('#efrm').addEventListener('submit',async e=>{
+  e.preventDefault();const x=e.target,err=$('#eerr'),t=n=>x[n].value.trim()||null,c=etp==='condo',v=t('vencimento'),g=t('grupo');
+  if(c&&!t('nome')){err.textContent='Informe o condomínio.';return}
+  if(c&&!g){err.textContent='Informe o grupo.';return}
+  if(!t('empresa')){err.textContent='Informe a empresa.';return}
+  if(c&&v&&!(/^\d+$/.test(v)&&+v>=1&&+v<=31)){err.textContent='O vencimento é um dia de 1 a 31.';return}
+  if(!c&&t('site')&&!/^https?:\/\/\S+$/i.test(t('site'))){err.textContent='O site precisa começar com https://';return}
+  const r={empresa:t('empresa'),senha:t('senha'),observacao:t('observacao')};
+  if(c)Object.assign(r,{nome:t('nome'),grupo:g,vencimento:v?+v:null,valor:t('valor'),dados:t('dados')});else Object.assign(r,{site:t('site'),login:t('login')});
+  if(c&&!(eed&&eed.grupo===g))r.ordem=Math.max(0,...finE.filter(y=>y.grupo===g).map(y=>y.ordem||0))+1;
+  await aceSalva(eed||{tipo:etp,deleted:false},r);
+  $('#edlg').close();await load();finSalvo('Salvo');
+});
+$('#edel').addEventListener('click',()=>{
+  const a=eed;$('#edlg').close();$('#askt').textContent='Excluir este acesso?';$('#askp').textContent=(a.nome?a.nome+' · ':'')+a.empresa+' sai de Acesso Manut Elevador.';
+  const d=$('#ask');d.returnValue='';d.showModal();
+  // a linha excluída fica no banco: vai sem os dados de acesso
+  d.onclose=async()=>{if(d.returnValue!=='y')return;await aceSalva(a,{login:null,senha:null,dados:null,deleted:true});await load();finSalvo('Excluído')};
+});
+
+// Importar a planilha: um quadro por aba do arquivo e, embaixo da tabela, as instruções de cada empresa
+const aceValor=v=>/^\$?\s*\d+([.,]\d+)?$/.test(v)?Number(v.replace(',','.').replace(/[^\d.]/g,'')).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):v;
+// separa a senha do resto: "senha: x", "login/senha" (quando o título da coluna diz isso) ou o último trecho com @, como a Otis usa
+function aceSepara(t,par){
+  let m=t.match(/^(.*?)[\s–-]*senha\s*:\s*([^\s,;]+)[,;]?\s*(.*)$/i);if(m)return[[m[1].trim(),m[3].trim()].filter(Boolean).join(' · '),m[2]];
+  m=par&&t.match(/^([^\s\/]+)\/([^\s\/]+)$/);if(m)return[m[1],m[2]];
+  m=t.match(/^(.*?)[\s–-]*[–-]\s*(\S*@\S+)$/);if(m&&!/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(m[2]))return[m[1].trim(),m[2]];
+  return[t.replace(/[\s–-]+$/,''),''];
+}
+async function aceLe(buf){
+  const out=new Map(),limpa=v=>String(v??'').replace(/\s+/g,' ').trim();
+  for(const{nome:aba,rows}of await XL.abasXLSX(buf)){
+    const n=semAc(aba).toUpperCase(),g=/\bALFA\b/.test(n)?'Grupo Alfa':/\bBETA\b/.test(n)?'Grupo Beta':/CONTAS FIXAS/.test(n)?'Contas fixas':aba.trim().slice(0,40);
+    const L=rows.map(r=>r.map(limpa)),h=L.findIndex(r=>/^CONDOMINIO/.test(semAc(r[0]||'').toUpperCase()));if(h<0)continue;
+    const tit=L[h].map(x=>semAc(x).toUpperCase()),col=re=>tit.findIndex(x=>re.test(x)),cE=col(/^EMPRESA/),cV=col(/^VENC/),cD=col(/DADOS|LOGIN|SENHA/),cR=col(/^VALOR/);if(cE<0)continue;
+    let ordem=0,por=null;
+    for(const r of L.slice(h+1)){
+      if(r[0]&&r[cE]){
+        let[dados,senha]=aceSepara(r[cD]||'',/SENHA/.test(tit[cD]||''));
+        const v=parseInt(r[cV],10),obs=r.filter((x,i)=>x&&i&&![cE,cV,cD,cR].includes(i)).join(' · ');
+        let k='ace|'+[g,r[0],r[cE]].join('|').toUpperCase();while(out.has(k))k+='+';
+        out.set(k,{tipo:'condo',grupo:g,nome:r[0],empresa:r[cE],vencimento:v>=1&&v<=31?v:null,valor:aceValor(r[cR]||'')||null,dados:dados||null,senha:senha||null,observacao:obs||null,ordem:++ordem,deleted:false});
+        continue;
+      }
+      const t=r[0];if(!t)continue;
+      const e=t.match(/^([^:]{2,60}):$/);
+      if(e){const k='ace|portal|'+e[1].trim().toUpperCase();por=out.get(k);if(por){por=null;continue}por={tipo:'portal',empresa:e[1].trim(),site:null,login:null,senha:null,observacao:null,deleted:false};out.set(k,por);continue}
+      if(!por)continue; // aba repetida ou resumo solto antes das instruções
+      const u=t.match(/https?:\/\/\S+/i),s=t.match(/senha\s*:\s*(\S+)/i),l=t.match(/(?:login|acesso[^:]*)\s*:\s*(.+?)(?:[\s–-]*senha\s*:.*)?$/i);
+      if(u)por.site=u[0];
+      else if(s||l){if(s)por.senha=s[1];if(l)por.login=l[1]}
+      else por.observacao=(por.observacao?por.observacao+'\n':'')+t;
+    }
+  }
+  return Promise.all([...out].map(async([k,r])=>({id:await detId(k),...r})));
+}
+$('#eimp').addEventListener('click',()=>{$('#efile').value='';$('#efile').click()});
+$('#efile').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;let l;
+  try{l=await aceLe(await f.arrayBuffer())}catch(err){console.warn(err);toast('Não consegui ler esta planilha. Use um arquivo .xlsx.',4000);return}
+  if(!l.length){toast('Não achei as colunas CONDOMÍNIO e EMPRESA nesta planilha.',4000);return}
+  // o que já está no app fica como está: importar de novo não desfaz o que foi editado aqui
+  const novos=l.filter(r=>!finE.some(a=>a.id===r.id)),c=novos.filter(r=>r.tipo==='condo').length,p=novos.length-c,ja=l.length-novos.length;
+  if(!novos.length){toast('Tudo desta planilha já está no app.',4000);return}
+  $('#askt').textContent='Importar a planilha?';$('#askp').textContent=`Entram ${c} ${c===1?'acesso':'acessos'} de condomínio e ${p} ${p===1?'portal':'portais'} de empresa.${ja?` ${ja} já ${ja===1?'está':'estão'} no app e não ${ja===1?'muda':'mudam'}.`:''}`;
+  const d=$('#ask'),ok=$('#askok'),antes=ok.textContent;ok.textContent='Importar';d.returnValue='';d.showModal();
+  d.onclose=async()=>{ok.textContent=antes;if(d.returnValue!=='y')return;for(const r of novos)await S.save('fin_acessos',r);await load();finSalvo(novos.length+' importados')};
+});
+
+// exportar: as senhas ficam só no app
+const aceQuadros=()=>aceGrupos().filter(g=>!egr||g===egr).map(g=>[g,aceLinhas(g)]);
+const aceArq=()=>'Acesso Manut Elevador'+(egr?' '+egr.replace(/[\\/:*?"<>|]+/g,'-'):'')+' - '+new Date().toLocaleDateString('sv-SE');
+const ACEC=['Condomínio','Empresa','Venc.','Valor','Dados para retirar o boleto','Observação'];
+const aceCols=a=>[a.nome,a.empresa,a.vencimento?String(a.vencimento):'',a.valor||'',(a.dados||'')+(a.senha?(a.dados?' ':'')+'(senha no app)':''),a.observacao||''];
+function aceXlsx(){
+  const v=['','','','',''],rows=[['Acesso Manut Elevador - '+new Date().toLocaleDateString('pt-BR'),...v]],est=[1];
+  for(const[g,l]of aceQuadros()){rows.push(['',...v],[g,...v],ACEC);est.push(0,1,2);for(const a of l){rows.push(aceCols(a));est.push(4)}}
+  return new File([XL.toXLSX(rows,[],{larguras:[32,26,8,16,46,32],estilos:est})],aceArq()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+async function acePdf(){
+  const{doc,lg}=await novoPDF(),L=[42,36,11,21,48,24],X=L.map((_,i)=>14+L.slice(0,i).reduce((s,w)=>s+w,0));let y;
+  const topo=()=>{cabec(doc,lg,'ACESSO MANUT ELEVADOR');doc.setFont('courier','normal');doc.setFontSize(9);doc.text(new Date().toLocaleDateString('pt-BR'),105,42,{align:'center'});y=47};
+  const cab=t=>{doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(0);doc.text(t,14,y+4);y+=6;
+    doc.setFillColor(225,225,225);doc.rect(14,y,182,6,'F');doc.setFontSize(7.5);ACEC.forEach((h,i)=>doc.text(h,X[i]+1.5,y+4.2));y+=6;doc.setFont('helvetica','normal')};
+  topo();
+  for(const[g,l]of aceQuadros()){
+    if(y>255){doc.addPage();topo()}
+    cab(g+' · '+l.length);
+    for(const a of l){
+      doc.setFontSize(7.5);doc.setFont('helvetica','normal');
+      const c=aceCols(a).map((t,i)=>doc.splitTextToSize(t,L[i]-3)),h=Math.max(...c.map(x=>x.length))*3.2+2.2;
+      if(y+h>281){doc.addPage();topo();cab(g+' (continuação)');doc.setFontSize(7.5)}
+      doc.setDrawColor(120);doc.setLineWidth(.15);c.forEach((s,i)=>{doc.rect(X[i],y,L[i],h);s.forEach((t,k)=>doc.text(t,X[i]+1.5,y+3.6+k*3.2))});doc.setDrawColor(0);y+=h;
+    }
+    y+=6;
+  }
+  rodape(doc);
+  return new File([doc.output('blob')],aceArq()+'.pdf',{type:'application/pdf'});
+}
+finExporta('#eexp',()=>'ace'+egr,acePdf,aceXlsx,aceArq);
+
 // Status de sincronização no topo
 async function showSync(){
   const s=await S.status(),el=$('#sync');
@@ -1579,7 +1727,7 @@ $('#wre').addEventListener('click',async()=>{const{data:{session}}=await S.sb.au
 S.sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'||ev==='INITIAL_SESSION')setTimeout(()=>showApp(session)) });
 
 // Equipe (só admin)
-const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras',fin:'Financeiro: Envio Mensal Balancetes',finc:'Financeiro: Contas Pool/Acerto',fina:'Financeiro: Controle API Sicredi',finn:'Financeiro: Emissões de NF'};
+const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras',fin:'Financeiro: Envio Mensal Balancetes',finc:'Financeiro: Contas Pool/Acerto',fina:'Financeiro: Controle API Sicredi',finn:'Financeiro: Emissões de NF',fine:'Financeiro: Acesso Manut Elevador'};
 let teamRows=[],perfis=[],pu=null,pfe=null;
 const nomePerfil=u=>u.admin?'Adm Master':(perfis.find(p=>p.id===u.perfil_id)||{}).nome||'';
 const nomeLocal=id=>(locais.find(l=>l.id===id)||{}).nome||'';
