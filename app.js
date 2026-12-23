@@ -1559,7 +1559,10 @@ const DIAS=['DOMINGO','SEGUNDA','TERÇA','QUARTA','QUINTA','SEXTA','SÁBADO'],DI
 const dSem=d=>new Date(d+'T12:00').getDay(),dBr=d=>d.split('-').reverse().join('/');
 const dMenos=(d,n)=>{const x=new Date(d+'T12:00Z');x.setUTCDate(x.getUTCDate()-n);return x.toISOString().slice(0,10)};
 const dOrd=(a,b)=>(a.data||'9').localeCompare(b.data||'9')||(a.hora||'').localeCompare(b.hora||'')||a.nome.localeCompare(b.nome,'pt-BR');
-const dN=s=>semAc(s).toUpperCase().replace(/^\s*\d+\s*-\s*/,'').replace(/[^A-Z0-9]/g,'');
+// chave para comparar nomes: o cadastro escreve "079 - STELLA MARIS RESIDENCE" e a tabela "STELLA MARIS"
+const DGEN=new Set(['CONDOMINIO','ASSOCIACAO','MORADORES','EDIFICIO','RESIDENCIAL','RESIDENCE','DE','DO','DA','DOS','DAS']);
+const dN=s=>{const l=semAc(s).toUpperCase().replace(/^\s*\d+\s*-\s*/,'').replace(/\bPRINC\b/g,'PRINCIPE').split(/[^A-Z0-9]+/).filter(Boolean),k=l.filter(x=>!DGEN.has(x));return(k.length?k:l).sort().join('')};
+const dCod=s=>(/^\s*(\d+)\s*-/.exec(s)||[])[1]||'';
 const dDoAno=y=>admA.filter(a=>a.data?a.data.startsWith(y):y===dIni()).sort(dOrd); // sem data: fim da lista do ano em andamento
 // abre no ano da próxima assembleia
 const dIni=()=>(admA.filter(a=>a.data&&a.data>=today()).map(a=>a.data).sort()[0]||today()).slice(0,4);
@@ -1567,6 +1570,11 @@ const dAviso=()=>admD.find(a=>a.grupo==='AVISO');
 // Responsáveis: o quadro pode se chamar "Grupo 1 - NOME"; na tabela aparece só o nome
 const dPessoa=g=>g.replace(/^grupo\s*\d+\s*-\s*/i,'').trim();
 const dDes=nome=>admD.find(x=>x.grupo!=='AVISO'&&dN(x.nome)===dN(nome));
+// condomínios do cadastro que ainda não estão na lista de Responsáveis, pelo número ou pelo nome (000 é a própria Múltipla)
+function dCadFora(){
+  const l=admD.filter(a=>a.grupo!=='AVISO'),cod=new Set(l.map(a=>dCod(a.nome)).filter(Boolean)),nom=new Set(l.map(a=>dN(a.nome)));
+  return condos.filter(c=>dCod(c.nome)!=='000'&&!cod.has(dCod(c.nome))&&!nom.has(dN(c.nome)));
+}
 const dResp=nome=>{const d=dDes(nome);return d?dPessoa(d.grupo):null};
 const desGrupos=()=>[...new Set(admD.filter(a=>a.grupo!=='AVISO').map(a=>a.grupo))].sort((a,b)=>/^grupo/i.test(b)-/^grupo/i.test(a)||a.localeCompare(b,'pt-BR',{numeric:true}));
 const desLinhas=g=>admD.filter(a=>a.grupo===g).sort((a,b)=>porOrdem(a,b)||a.nome.localeCompare(b.nome,'pt-BR',{numeric:true}));
@@ -1704,6 +1712,7 @@ $('#ddel').addEventListener('click',()=>{const a=ded;$('#ddlg').close();$('#askt
 function renderRes(q){
   const acha=(...t)=>!q||semAc(t.join(' ')).toLowerCase().includes(q),tem=new Set(admD.filter(a=>a.grupo!=='AVISO').map(a=>dN(a.nome))),sem=new Map();
   for(const a of [...admA].sort((x,y)=>x.nome.localeCompare(y.nome,'pt-BR')))if(!tem.has(dN(a.nome))&&acha(a.nome,'sem responsável'))sem.set(dN(a.nome),a.nome);
+  for(const c of dCadFora())if(!sem.has(dN(c.nome))&&acha(c.nome,'sem responsável'))sem.set(dN(c.nome),c.nome);
   const gs=desGrupos().map((g,i)=>[g,desLinhas(g).filter(a=>acha(a.nome,a.sindico||'',g)),i]).filter(x=>x[1].length);
   $('#gdl').innerHTML=(sem.size?`<section class="gs"><h2>Sem responsável <small>${sem.size}</small></h2><div>${[...sem.values()].map(n=>`<button type="button" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div></section>`:'')+
   `<div class="gq">${gs.map(([g,l,i])=>`<table class="gt g${i%5}"><thead><tr><th scope="col"><button type="button" data-ren="${esc(g)}" title="Trocar o nome" aria-label="Trocar o nome de ${esc(g)}">${esc(g)} <small>${l.length}</small></button></th><th scope="col">Síndico</th></tr></thead><tbody>${l.map(a=>`<tr><td><button type="button" data-id="${esc(a.id)}">${esc(a.nome)}</button></td><td>${esc(a.sindico||'')}</td></tr>`).join('')}</tbody></table>`).join('')}</div>`;
@@ -1712,7 +1721,7 @@ function renderRes(q){
 let gded=null;
 function openDes(a,nome){
   gded=a;const x=$('#gdfrm');x.reset();$('#gderr').textContent='';$('#gdt').textContent=a?a.nome:nome||'Novo condomínio';$('#gddel').hidden=!a;
-  $('#gdn').innerHTML=[...new Map(admA.map(y=>[dN(y.nome),y.nome])).values()].sort((p,q)=>p.localeCompare(q,'pt-BR')).map(n=>`<option value="${esc(n)}">`).join('');
+  $('#gdn').innerHTML=[...new Map([...dCadFora(),...admA].map(y=>[dN(y.nome),y.nome])).values()].sort((p,q)=>p.localeCompare(q,'pt-BR')).map(n=>`<option value="${esc(n)}">`).join('');
   $('#gdp').innerHTML=desGrupos().map(g=>`<option value="${esc(dPessoa(g))}">`).join('');
   x.nome.value=a?a.nome:nome||'';x.pessoa.value=a?dPessoa(a.grupo):'';x.sindico.value=a&&a.sindico||'';$('#gddlg').showModal();
 }
