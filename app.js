@@ -1605,12 +1605,13 @@ function renderAdm(){
   // editando uma célula: espera terminar para não perder o que está sendo digitado
   if(dcel){dpende=true;return}
   dpende=false;if(!dano)dano=dIni();
-  const imp=dvis==='imp',res=dvis==='res',q=semAc($('#dq').value).trim().toLowerCase(),acha=a=>!q||semAc([a.nome,a.dupla,a.responsavel,a.observacao,a.local].join(' ')).toLowerCase().includes(q);
+  const imp=dvis==='imp',res=dvis==='res',org=dvis==='org',q=semAc($('#dq').value).trim().toLowerCase(),acha=a=>!q||semAc([a.nome,a.dupla,a.responsavel,a.observacao,a.local].join(' ')).toLowerCase().includes(q);
   for(const b of $('#dvis').children){b.classList.toggle('on',b.dataset.v===dvis);b.setAttribute('aria-pressed',b.dataset.v===dvis)}
-  $('#dass').hidden=imp||res;$('#dimp').hidden=!imp;$('#dres').hidden=!res;$('#dref').hidden=$('#dgr').hidden=res;$('#dq').placeholder=res?'Buscar condomínio, responsável ou síndico':'Buscar condomínio ou responsável';if(res){renderRes(q);return}$('#dref b').textContent=dano;$('#dmais').checked=dmais;
+  $('#dass').hidden=imp||res||org;$('#dorg').hidden=!org;$('#dq').hidden=org;$('#dimp').hidden=!imp;$('#dres').hidden=!res;$('#dref').hidden=$('#dgr').hidden=res;$('#dq').placeholder=res?'Buscar condomínio, responsável ou síndico':'Buscar condomínio ou responsável';if(res){renderRes(q);return}$('#dref b').textContent=dano;$('#dmais').checked=dmais;
   const l=dDoAno(dano),base=imp?l.filter(a=>a.data&&a.aprovado):l,n=g=>base.filter(a=>!g||a.grupo===g).length;
   $('#dgr').innerHTML=['','Alfa','Beta'].map(g=>`<button type="button" data-r="${g}" class="${g===dgr?'on':''}" aria-pressed="${g===dgr}">${g||'Todos'} <small>${n(g)}</small></button>`).join('');
   if(imp){renderImp(acha);return}
+  if(org){renderOrg();return}
   const vis=l.filter(a=>(!dgr||a.grupo===dgr)&&acha(a)),cols=dCols(),hoje=today(),av=dAviso(),falta=dFaltam(),y=+dano-1,ok=l.filter(a=>a.aprovado).length;
   $('#dcop').hidden=!falta.length;$('#dcop').textContent=falta.length?`Copiar ${falta.length} de ${y}`:'';
   $('#dtot').textContent=l.length?`${l.length} em ${dano} · ${ok} ${ok===1?'confirmada':'confirmadas'} · ${l.length-ok} a confirmar`:'';
@@ -1760,18 +1761,21 @@ async function tabelaPdf(){
   const{doc,lg}=await novoPDF(),L=[43,19,16,25,23,12,10,34],X=[];let y;L.forEach((w,i)=>X[i]=14+L.slice(0,i).reduce((s,v)=>s+v,0));
   const topo=()=>{cabec(doc,lg,'ASSEMBLEIAS');y=43};
   const cab=t=>{doc.setFillColor(32,56,100);doc.rect(14,y,182,9,'F');doc.setTextColor(255);doc.setFont('helvetica','normal');doc.setFontSize(14.5);doc.text(t,105,y+6.4,{align:'center'});y+=9;
-    doc.setTextColor(0);doc.setFontSize(9);DIMP.forEach((h,i)=>i?doc.text(h,X[i]+L[i]/2,y+4.2,{align:'center'}):doc.text(h,X[i]+1.5,y+4.2));y+=5.6};
+    doc.setFillColor(68,114,196);doc.rect(14,y,182,5.8,'F');grade(y,5.8);doc.setTextColor(0);doc.setFontSize(9);DIMP.forEach((h,i)=>i?doc.text(h,X[i]+L[i]/2,y+4.2,{align:'center'}):doc.text(h,X[i]+1.5,y+4.2));y+=5.8};
+  // linhas brancas entre as células e faixas azuis, como a tabela do Excel
+  const grade=(y,h)=>{doc.setDrawColor(255);doc.setLineWidth(.3);doc.line(14,y,196,y);X.slice(1).forEach(x=>doc.line(x,y,x,y+h));doc.setDrawColor(0)};
   const bs=dSai();if(!bs.length)throw new Error('Nenhuma assembleia confirmada para imprimir.');
   topo();
   for(const[t,l]of bs){
     if(y+30>281){doc.addPage();topo()}
     cab(t);
-    for(const a of l){
+    for(const[n,a]of l.entries()){
       doc.setFontSize(8.5);doc.setFont('helvetica','bold');
       const c=dLinha(a).map((s,i)=>doc.splitTextToSize(s,L[i]-1.5)),h=Math.max(...c.map(z=>z.length))*3.6+2.2;
       if(y+h>281){doc.addPage();topo();cab(t+' (cont.)');doc.setFontSize(8.5);doc.setFont('helvetica','bold')}
+      doc.setFillColor(...(n%2?[217,226,243]:[180,198,231]));doc.rect(14,y,182,h,'F');grade(y,h);
       doc.setTextColor(47,85,151);c.forEach((s,i)=>s.forEach((z,k)=>i?doc.text(z,X[i]+L[i]/2,y+3.9+k*3.6,{align:'center'}):doc.text(z,X[i]+1.5,y+3.9+k*3.6)));
-      doc.setTextColor(0);doc.setDrawColor(200);doc.setLineWidth(.15);doc.line(14,y+h,196,y+h);doc.setDrawColor(0);y+=h;
+      doc.setTextColor(0);y+=h;
     }
     y+=8;
   }
@@ -1783,16 +1787,48 @@ function assXlsx(){
   for(const a of l){rows.push(DCOL.map(([k,,tp])=>tp==='ok'?(k==='aprovado'?(a[k]?'OK - APROVADO':'A CONFIRMAR'):a[k]?'OK':''):dVal(a,k)));est.push(a.aprovado?3:4)}
   return new File([XL.toXLSX(rows,[],{larguras:DCOL.map(c=>Math.round(c[3]/7)),estilos:est})],'Controle de Assembleias - '+dano+(dgr?' - Time '+dgr:'')+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-$('#dexp .comp').innerHTML=ICO_COMP;
+// Organização: folha da planilha para imprimir e preencher à mão; em branco, ou com condomínio e data de um mês
+const DORG=[['CONDOMÍNIO','',23],['DATA','',20],['MINUTA ATA','45 dias antes',17],['CONFERIR ENVIO EDITAL E-MAIL','45 dias antes',21],['CONFERIR ENVIO ELEVADOR','45 dias antes',17],['CONFERIR APROV. CONSELHO FISCAL','5 dias antes',23],['ENVIO DO LINK PARA SÍNDICO','4 dias antes',16],['ENVIO LEMBRETE COM DEMONSTRATIVO','4 dias antes',23],['APROV. CONTAS','',14],['PREVISÃO ORÇ.','',13],['ATA POR E-MAIL','',12],['ATUALIZAR GESTÃO','',15]];
+const DOLIN=25; // linhas da folha na planilha
+let dom='';
+const dOrg=()=>{const l=dom?dDoAno(dano).filter(a=>a.data&&a.data.startsWith(dom)&&(!dgr||a.grupo===dgr)).map(a=>[a.nome,dBr(a.data)]):[];while(l.length<DOLIN)l.push(['','']);return l};
+function renderOrg(){
+  const ms=[...new Set(dDoAno(dano).filter(a=>a.data).map(a=>a.data.slice(0,7)))];if(dom.length>4?!ms.includes(dom):dom&&dom!==dano)dom='';
+  $('#dgr').hidden=!dom;$('#oexp .comp').hidden=!podeComp;
+  $('#dom').innerHTML='<option value="">Em branco</option>'+(ms.length?`<option value="${dano}">Assembleias de ${dano}</option>`:'')+ms.map(r=>`<option value="${r}">${refName(r)}</option>`).join('');$('#dom').value=dom;
+  $('#dolist').innerHTML=`<div class="dic"><table class="do"><colgroup>${DORG.map(c=>`<col style="width:${c[2]}%">`).join('')}</colgroup><thead><tr>${DORG.map(([,d])=>`<td class="${d.startsWith('45')?'az':'vm'}">${d}</td>`).join('')}</tr><tr>${DORG.map(([t])=>`<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${dOrg().map(r=>`<tr>${DORG.map((_,i)=>`<td>${esc(r[i]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+$('#dom').addEventListener('change',e=>{dom=e.target.value;renderAdm()});
+const doArq=()=>'Organizacao das assembleias'+(dom?' - '+(dom.length>4?refName(dom).replace('/',' '):dom)+(dgr?' - Time '+dgr:''):'');
+async function orgPdf(){
+  await novoPDF();const doc=new jspdf.jsPDF({unit:'mm',format:'a4',orientation:'landscape'}),som=DORG.reduce((s,c)=>s+c[2],0),L=DORG.map(c=>c[2]*277/som),X=L.map((_,i)=>10+L.slice(0,i).reduce((s,w)=>s+w,0)),l=dOrg(),H=6.8;let y;
+  const topo=()=>{y=14;doc.setFont('helvetica','bold');doc.setFontSize(9);DORG.forEach(([,d],i)=>{if(d){doc.setTextColor(...(d.startsWith('45')?[0,0,255]:[192,0,0]));doc.text(d,X[i]+L[i]/2,y,{align:'center'})}});y+=2;
+    doc.setDrawColor(0);doc.setLineWidth(.2);doc.setTextColor(255);doc.setFontSize(7.5);
+    DORG.forEach(([t],i)=>{doc.setFillColor(91,155,213);doc.rect(X[i],y,L[i],12,'FD');const s=doc.splitTextToSize(t,L[i]-2);s.forEach((z,k)=>doc.text(z,X[i]+L[i]/2,y+7+(k-(s.length-1)/2)*3.1,{align:'center'}))});y+=12;doc.setTextColor(0)};
+  topo();
+  for(const r of l){
+    if(y+H>200){doc.addPage();topo()}
+    doc.setFillColor(255,230,153);DORG.forEach((_,i)=>doc.rect(X[i],y,L[i],H,'FD'));
+    if(r[0]){let f=8;doc.setFontSize(f);while(doc.getTextWidth(r[0])>L[0]-2&&f>5)doc.setFontSize(f-=.5);doc.text(r[0],X[0]+1,y+4.5);doc.setFontSize(8);doc.text(r[1],X[1]+L[1]/2,y+4.5,{align:'center'})}
+    y+=H;
+  }
+  return new File([doc.output('blob')],doArq()+'.pdf',{type:'application/pdf'});
+}
+function orgXlsx(){
+  const l=dOrg(),v=DORG.map(()=>'');
+  return new File([XL.toXLSX([DORG.map(c=>c[1]),DORG.map(c=>c[0]),...l.map(r=>v.map((_,i)=>r[i]||''))],[],{larguras:DORG.map(c=>c[2]),estilos:[DORG.map(c=>c[1].startsWith('45')?6:7),5,...l.map(()=>8)],alturas:[19,37,...l.map(()=>20)]})],doArq()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+$('#dexp .comp').innerHTML=$('#oexp .comp').innerHTML=ICO_COMP;
 const dSaida=async e=>{
   const b=e.target.closest('[data-x]');if(!b)return;const k=b.dataset.x;b.disabled=true;
   try{
     if(k==='comp')await compartilhar([await tabelaPdf()],'ass'+dano+dpm+dgr+admA.map(a=>a.updated_at||a._local||'').sort().pop(),'Assembleias');
-    else{baixar(k==='tab'?await tabelaPdf():assXlsx());toast(k==='xls'?'Planilha baixada':'PDF baixado')}
+    else if(k==='orgc')await compartilhar([await orgPdf()],'org'+dano+dom+dgr+admA.map(a=>a.updated_at||a._local||'').sort().pop(),'Organização das assembleias');
+    else{baixar(k==='tab'?await tabelaPdf():k==='org'?await orgPdf():k==='orgx'?orgXlsx():assXlsx());toast(k.startsWith('xls')||k==='orgx'?'Planilha baixada':'PDF baixado')}
   }catch(err){console.warn(err);toast(err.message||'Não foi possível gerar o arquivo',4000)}
   finally{b.disabled=false}
 };
-$('#dexp').addEventListener('click',dSaida);$('#dxls').addEventListener('click',dSaida);
+$('#dexp').addEventListener('click',dSaida);$('#oexp').addEventListener('click',dSaida);$('#dxls').addEventListener('click',dSaida);
 
 // Status de sincronização no topo
 async function showSync(){

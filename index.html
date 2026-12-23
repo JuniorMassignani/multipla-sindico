@@ -156,7 +156,7 @@
 <span class="mp" id="dref"><button type="button" data-mv="-1" aria-label="Ano anterior">‹</button><b></b><button type="button" data-mv="1" aria-label="Próximo ano">›</button></span>
 </div></div>
 <main><div class="wrap dw">
-<div class="ftop"><div class="seg2" id="dvis" role="group" aria-label="Ver"><button type="button" data-v="ass">Assembleias</button><button type="button" data-v="imp">Impressão da Tabela</button><button type="button" data-v="res">Responsáveis</button></div><div class="seg2" id="dgr" role="group" aria-label="Time"></div></div>
+<div class="ftop"><div class="seg2" id="dvis" role="group" aria-label="Ver"><button type="button" data-v="ass">Assembleias</button><button type="button" data-v="imp">Impressão da Tabela</button><button type="button" data-v="res">Responsáveis</button><button type="button" data-v="org">Organização</button></div><div class="seg2" id="dgr" role="group" aria-label="Time"></div></div>
 <div id="dass">
 <div class="dexp"><button type="button" id="dnew">+ Nova assembleia</button><button type="button" id="dcop" class="pri" hidden></button><button type="button" id="dxls" data-x="xls">Exportar Excel</button><label class="chk"><input type="checkbox" id="dmais"> Mostrar conselho, demonstrativo e lembrete</label></div>
 <p class="ftot" id="dtot" role="status"></p>
@@ -165,6 +165,11 @@
 <div id="dimp" hidden>
 <div class="dexp" id="dexp"><select id="dpm" aria-label="Mês"></select><button type="button" class="pri" data-x="tab">Imprimir (PDF)</button><button type="button" class="comp" data-x="comp" title="Compartilhar o PDF" aria-label="Compartilhar o PDF"></button></div>
 <div id="dilist"></div>
+</div>
+<div id="dorg" hidden>
+<div class="dexp" id="oexp"><select id="dom" aria-label="Preencher a folha com"></select><button type="button" class="pri" data-x="org">Imprimir (PDF)</button><button type="button" data-x="orgx">Exportar Excel</button><button type="button" class="comp" data-x="orgc" title="Compartilhar o PDF" aria-label="Compartilhar o PDF"></button></div>
+<p class="muted">Folha para imprimir e preencher à mão. Nada do que é anotado nela muda o sistema.</p>
+<div id="dolist"></div>
 </div>
 <div id="dres" hidden>
 <div class="dexp"><button type="button" id="gdnew">+ Condomínio</button></div>
