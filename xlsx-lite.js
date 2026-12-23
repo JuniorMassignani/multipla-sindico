@@ -61,11 +61,20 @@
   }
 
   // ---------- XLSX ----------
-  async function parseXLSX(buf) {
+  // lê todas as abas: [{nome, rows}]
+  async function abasXLSX(buf) {
+    const z = await unzip(buf), dp = new DOMParser(), xml = async n => { const t = await z.text(n); return t && dp.parseFromString(t, 'application/xml'); };
+    const wb = await xml('xl/workbook.xml'), rel = await xml('xl/_rels/workbook.xml.rels'), out = [];
+    if (!wb || !rel) throw new Error('Planilha não encontrada no arquivo');
+    const alvo = {}; for (const r of rel.getElementsByTagName('Relationship')) alvo[r.getAttribute('Id')] = r.getAttribute('Target').replace(/^\/?(xl\/)?/, 'xl/');
+    for (const s of wb.getElementsByTagName('sheet')) { const f = alvo[s.getAttribute('r:id')]; if (f && await z.text(f)) out.push({ nome: s.getAttribute('name'), rows: await parseXLSX(buf, f) }); }
+    return out;
+  }
+  async function parseXLSX(buf, folha = 'xl/worksheets/sheet1.xml') {
     const z = await unzip(buf), dp = new DOMParser();
     const ssx = await z.text('xl/sharedStrings.xml'), ss = [];
     if (ssx) for (const si of dp.parseFromString(ssx, 'application/xml').getElementsByTagName('si')) ss.push([...si.getElementsByTagName('t')].map(t => t.textContent).join(''));
-    const sx = await z.text('xl/worksheets/sheet1.xml');
+    const sx = await z.text(folha);
     if (!sx) throw new Error('Planilha não encontrada no arquivo');
     const rows = [];
     for (const r of dp.parseFromString(sx, 'application/xml').getElementsByTagName('row')) {
@@ -114,5 +123,5 @@
     return parseCSV(txt);
   }
 
-  window.XL = { parseCSV, toCSV, parseXLSX, toXLSX, readFile, zip };
+  window.XL = { parseCSV, toCSV, parseXLSX, abasXLSX, toXLSX, readFile, zip };
 })();

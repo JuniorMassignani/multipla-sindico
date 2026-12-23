@@ -117,7 +117,7 @@
 </div>
 <div id="finv" hidden>
 <div class="bar"><div class="wrap rbar">
-<div class="seg2" id="fsec" role="group" aria-label="Setor Financeiro"><button type="button" data-fs="ctl">Envio Mensal Balancetes</button><button type="button" data-fs="cts">Contas Pool/Acerto</button><button type="button" data-fs="api">Controle API Sicredi</button><button type="button" data-fs="nf">Emissões de NF</button></div>
+<div class="seg2" id="fsec" role="group" aria-label="Setor Financeiro"><button type="button" data-fs="ctl">Envio Mensal Balancetes</button><button type="button" data-fs="cts">Contas Pool/Acerto</button><button type="button" data-fs="api">Controle API Sicredi</button><button type="button" data-fs="nf">Emissões de NF</button><button type="button" data-fs="ace">Acesso Manut Elevador</button></div>
 <input id="fq" type="search" placeholder="Buscar condomínio" aria-label="Buscar" autocomplete="off">
 <span class="mp" id="fref"><button type="button" data-mv="-1" aria-label="Mês anterior">‹</button><b></b><button type="button" data-mv="1" aria-label="Próximo mês">›</button></span>
 </div></div>
@@ -139,6 +139,12 @@
 <div class="ftop"><div class="seg2" id="nemp" role="group" aria-label="Empresa"></div><label class="chk"><input type="checkbox" id="npend"> Só as que faltam emitir</label><span class="fexp" id="nexp"></span></div>
 <p class="ftot" id="ntot" role="status"></p><div class="prog fpr"><i id="nprog"></i></div>
 <div id="nlist"></div>
+</div>
+<div class="wrap" id="face" hidden>
+<div class="ftop"><div class="seg2" id="eres" role="group" aria-label="Grupo"></div><span class="fexp" id="eexp"></span></div>
+<div id="elist"></div>
+<div class="ebts"><button type="button" id="enew">+ Condomínio</button><button type="button" id="epor">+ Portal de empresa</button><button type="button" id="eimp">Importar planilha</button></div>
+<input type="file" id="efile" accept=".xlsx" hidden>
 </div>
 </main>
 </div>
@@ -245,7 +251,7 @@
 <h3 id="pft" tabindex="-1" autofocus>Novo perfil</h3>
 <label>Nome do perfil<input name="nome" maxlength="60" autocomplete="off" placeholder="Ex.: Zeladoria"></label>
 <fieldset class="linit"><legend>Abas que aparecem</legend>
-<div class="pabas"><label class="chk"><input type="checkbox" name="aba" value="cad"> Cadastros</label><label class="chk"><input type="checkbox" name="aba" value="man"> Manutenções</label><label class="chk"><input type="checkbox" name="aba" value="relm"> Relatórios Manutenção</label><label class="chk"><input type="checkbox" name="aba" value="lei"> Leituras</label><label class="chk"><input type="checkbox" name="aba" value="rell"> Relatórios Leituras</label><label class="chk"><input type="checkbox" name="aba" value="fin"> Financeiro: Envio Mensal Balancetes</label><label class="chk"><input type="checkbox" name="aba" value="finc"> Financeiro: Contas Pool/Acerto</label><label class="chk"><input type="checkbox" name="aba" value="fina"> Financeiro: Controle API Sicredi</label><label class="chk"><input type="checkbox" name="aba" value="finn"> Financeiro: Emissões de NF</label></div>
+<div class="pabas"><label class="chk"><input type="checkbox" name="aba" value="cad"> Cadastros</label><label class="chk"><input type="checkbox" name="aba" value="man"> Manutenções</label><label class="chk"><input type="checkbox" name="aba" value="relm"> Relatórios Manutenção</label><label class="chk"><input type="checkbox" name="aba" value="lei"> Leituras</label><label class="chk"><input type="checkbox" name="aba" value="rell"> Relatórios Leituras</label><label class="chk"><input type="checkbox" name="aba" value="fin"> Financeiro: Envio Mensal Balancetes</label><label class="chk"><input type="checkbox" name="aba" value="finc"> Financeiro: Contas Pool/Acerto</label><label class="chk"><input type="checkbox" name="aba" value="fina"> Financeiro: Controle API Sicredi</label><label class="chk"><input type="checkbox" name="aba" value="finn"> Financeiro: Emissões de NF</label><label class="chk"><input type="checkbox" name="aba" value="fine"> Financeiro: Acesso Manut Elevador</label></div>
 </fieldset>
 <fieldset class="linit"><legend>Condomínios</legend>
 <label class="chk"><input type="radio" name="modo" value="local"> Só onde a pessoa trabalha</label>
@@ -353,6 +359,21 @@
 <label class="chk"><input type="checkbox" name="dispensa"> Não precisa da API (conta pool, outro banco)</label>
 <div class="err" id="aerr" role="alert"></div>
 <div class="row"><button type="button" class="danger" id="adel">Excluir</button><span class="sp"></span><button type="button" id="ac">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
+</form></dialog>
+
+<dialog id="edlg"><form id="efrm" novalidate autocomplete="off">
+<h3 id="et" tabindex="-1" autofocus></h3>
+<label class="ec">Condomínio<input name="nome" maxlength="120" autocomplete="off"></label>
+<label class="ec">Grupo<input name="grupo" list="egs" maxlength="40" autocomplete="off"><datalist id="egs"></datalist></label>
+<label>Empresa<input name="empresa" list="ees" maxlength="80" autocomplete="off"><datalist id="ees"></datalist></label>
+<div class="two ec"><label>Dia do vencimento<input name="vencimento" inputmode="numeric" maxlength="2" autocomplete="off"></label><label>Valor<input name="valor" maxlength="40" autocomplete="off"></label></div>
+<label class="ec">Dados para retirar o boleto<input name="dados" autocomplete="off"></label>
+<label class="ep">Site<input name="site" inputmode="url" placeholder="https://" autocomplete="off"></label>
+<label class="ep">Login<input name="login" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<label>Senha<input name="senha" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<label><span id="eol"></span><textarea name="observacao" rows="3"></textarea></label>
+<div class="err" id="eerr" role="alert"></div>
+<div class="row"><button type="button" class="danger" id="edel">Excluir</button><span class="sp"></span><button type="button" id="ec">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
 </form></dialog>
 
 <input type="file" id="nfile" accept="application/pdf,.pdf" hidden>
