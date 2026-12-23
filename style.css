@@ -290,6 +290,30 @@ select:disabled{opacity:.7}
 .epc p{margin:2px 0;white-space:pre-line}
 .epc a{display:inline-block;padding:6px 0;color:var(--emd);font-weight:600}
 .ebts{display:flex;flex-wrap:wrap;gap:8px}
+/* Setor Administrativo: Controle de Assembleias */
+#dq{flex:1 1 200px;min-height:44px}
+#dsec{flex:1 0 100%}
+.dbar{margin-bottom:12px}
+.dexp{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 0}
+.dexp .comp{width:48px;padding:0}
+.dh,.asl{grid-template-columns:minmax(0,2.3fr) repeat(8,minmax(0,1fr));gap:4px 6px}
+.dh span:not(:first-child){text-align:center;font-size:12.5px;line-height:1.25}
+.dh small{display:block;font-weight:400;font-size:11px}
+.dn{display:grid;gap:1px;justify-items:start}
+.dn small{font-size:12.5px;color:var(--muted)}
+.asl.ap{background:light-dark(#d3efb8,#1d4023)}
+.asl.cf{background:light-dark(#fff3c4,#453800)}
+.asl.rz .dn{opacity:.8}
+.asl .ae:not(.on):not(.at){color:var(--ink)}
+.asl .dn small,.asl .ds{color:inherit}
+.dv{color:light-dark(#b3261e,#ff9d94)}
+.asl .ae{font-size:13px;padding:2px}
+.ae.at{border:1.5px solid light-dark(#b3261e,#ff9d94);color:light-dark(#b3261e,#ff9d94)}
+.ds{text-align:center;font-size:12.5px;color:var(--muted)}
+.ds span{display:none}
+.xdh small{font-weight:400;font-size:14px}
+.xi .xs{flex:0 1 auto;text-align:right;font-size:14px;color:var(--muted)}
+.fcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px;margin:14px 0;align-items:start}
 @media(max-width:699px){
   .fh{display:flex;gap:20px;padding:2px 12px}
   .fh span{display:none}
@@ -313,6 +337,12 @@ select:disabled{opacity:.7}
   .ae{grid-column:span 2;flex-direction:column;gap:0;min-height:46px;line-height:1.25}
   .ae:nth-child(n+5){grid-column:span 3}
   .ae span{display:block;font-size:12.5px}
+  .dh{display:none}
+  .asl{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .dn{grid-column:1/-1}
+  .asl .ae,.asl .ds{grid-column:auto;font-size:12.5px}
+  .asl .ae span,.ds span{display:block;font-size:11.5px}
+  .ds{line-height:1.25;padding-top:7px}
   .eh{display:none}
   .el{grid-template-columns:minmax(0,1fr) auto auto;gap:2px 12px}
   .el .fn,.el .ed,.el .es{grid-column:1/-1;grid-row:auto}
