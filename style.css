@@ -316,11 +316,20 @@ select:disabled{opacity:.7}
 .dt tbody .ft{color:#000}
 .dt tbody .ok{background:#00b050;color:#000}
 .dt td.at button{background:#fff;color:#b00000;box-shadow:inset 0 0 0 2px #b00000}
+.do{border-collapse:collapse;width:100%;min-width:1400px;table-layout:fixed;color-scheme:light;background:#fff;color:#000;font-size:13px}
+.do th,.do tbody td{border:1px solid #000;padding:4px 6px;text-align:center;overflow-wrap:anywhere}
+.do tbody td{height:28px;background:#ffe699;font-weight:700}
+.do th{background:#5b9bd5;color:#fff;height:52px}
+.do thead td{text-align:center;font-weight:700;padding:6px 2px;white-space:nowrap}
+.do .az{color:#00f}.do .vm{color:#c00000}
 .dic{overflow-x:auto;margin:18px 0 26px}
 .di{border-collapse:collapse;width:100%;min-width:660px;max-width:980px;color-scheme:light;background:#fff;color:#2f5597;font-weight:700;font-size:14px}
 .di caption{background:#203864;color:#fff;font-size:22px;font-weight:400;padding:6px 10px}
-.di th{color:#000;font-weight:400;padding:4px 6px}
-.di td{padding:4px 6px;text-align:center;border-bottom:1px solid #d5dbe6}
+.di th{background:#4472c4;color:#000;font-weight:400;padding:4px 6px}
+.di th,.di td{border:1px solid #fff}
+.di tbody tr{background:#d9e2f3}
+.di tbody tr:nth-child(odd){background:#b4c6e7}
+.di td{padding:4px 6px;text-align:center}
 .di td:first-child,.di th:first-child{text-align:left}
 .di td:nth-child(n+2):nth-child(-n+3),.di td:nth-child(6){white-space:nowrap}
 /* Responsáveis: um quadro por pessoa, com as cores da planilha */

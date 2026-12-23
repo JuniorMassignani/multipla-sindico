@@ -88,22 +88,24 @@
     }
     return rows.filter(r => r.some(x => x !== ''));
   }
-  // fmt (opcional): {larguras: [por coluna], estilos: [por linha: 0 normal, 1 título, 2 cabeçalho, 3 verde, 4 com borda]}
+  // fmt (opcional): {larguras: [por coluna], estilos: [por linha: 0 normal, 1 título, 2 cabeçalho, 3 verde, 4 com borda,
+  // 5 cabeçalho azul, 6 texto azul, 7 texto vermelho, 8 amarelo com borda ao centro; ou uma lista, por célula], alturas: [por linha]}
   function toXLSX(rows, numericCols = [], fmt) {
     const x = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const col = i => String.fromCharCode(65 + i);
     const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
       (fmt ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>' + fmt.larguras.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>' : '') + '<sheetData>' +
-      rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((v, ci) => {
+      rows.map((r, ri) => `<row r="${ri + 1}"${fmt && fmt.alturas && fmt.alturas[ri] ? ` ht="${fmt.alturas[ri]}" customHeight="1"` : ''}>` + r.map((v, ci) => {
         const ref = col(ci) + (ri + 1);
         if (ri > 0 && numericCols.includes(ci) && v !== '' && v != null && !isNaN(Number(v))) return `<c r="${ref}"><v>${Number(v)}</v></c>`;
-        return `<c r="${ref}"${fmt && fmt.estilos[ri] ? ` s="${fmt.estilos[ri]}"` : ''} t="inlineStr"><is><t>${x(v ?? '')}</t></is></c>`;
+        const es = fmt && [].concat(fmt.estilos[ri]), s = es && (es.length > 1 ? es[ci] : es[0]);
+        return `<c r="${ref}"${s ? ` s="${s}"` : ''} t="inlineStr"><is><t>${x(v ?? '')}</t></is></c>`;
       }).join('') + '</row>').join('') + '</sheetData>' +
       (fmt ? '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/>' : '') + '</worksheet>';
-    const pre = c => `<fill><patternFill patternType="solid"><fgColor rgb="${c}"/></patternFill></fill>`, xf = (fo, fi, bo) => `<xf numFmtId="0" fontId="${fo}" fillId="${fi}" borderId="${bo}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"${bo ? ' wrapText="1"' : ''}/></xf>`;
+    const pre = c => `<fill><patternFill patternType="solid"><fgColor rgb="${c}"/></patternFill></fill>`, fo = c => `<font><b/><sz val="11"/><color rgb="${c}"/><name val="Calibri"/></font>`, xf = (fo, fi, bo, meio) => `<xf numFmtId="0" fontId="${fo}" fillId="${fi}" borderId="${bo}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment${meio ? ' horizontal="center"' : ''} vertical="center"${bo ? ' wrapText="1"' : ''}/></xf>`;
     const lado = ['left', 'right', 'top', 'bottom'].map(l => `<${l} style="thin"><color rgb="FF808080"/></${l}>`).join('');
-    const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' + pre('FFD9E1F2') + pre('FF92D050') +
-      '</fills><borders count="2"><border/><border>' + lado + '</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="5"><xf xfId="0"/>' + xf(1, 0, 0) + xf(1, 2, 1) + xf(0, 3, 1) + xf(0, 0, 1) + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font>' + fo('FFFFFFFF') + fo('FF0000FF') + fo('FFC00000') + '</fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' + pre('FFD9E1F2') + pre('FF92D050') + pre('FF5B9BD5') + pre('FFFFE699') +
+      '</fills><borders count="2"><border/><border>' + lado + '</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="9"><xf xfId="0"/>' + xf(1, 0, 0) + xf(1, 2, 1) + xf(0, 3, 1) + xf(0, 0, 1) + xf(2, 4, 1, 1) + xf(3, 0, 0, 1) + xf(4, 0, 0, 1) + xf(0, 5, 1, 1) + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
     const f = s => te.encode(s);
     return zip([
       { name: '[Content_Types].xml', data: f('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' + (fmt ? '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' : '') + '</Types>') },
