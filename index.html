@@ -152,22 +152,19 @@
 <div id="admv" hidden>
 <div class="bar"><div class="wrap rbar">
 <div class="seg2" id="dsec" role="group" aria-label="Setor Administrativo"><button type="button" class="on" aria-pressed="true">Controle de Assembleias</button></div>
-<input id="dq" type="search" aria-label="Buscar" autocomplete="off">
-<span class="mp" id="dref"><button type="button" data-mv="-1" aria-label="Mês anterior">‹</button><b></b><button type="button" data-mv="1" aria-label="Próximo mês">›</button></span>
+<input id="dq" type="search" placeholder="Buscar condomínio ou responsável" aria-label="Buscar" autocomplete="off">
+<span class="mp" id="dref"><button type="button" data-mv="-1" aria-label="Ano anterior">‹</button><b></b><button type="button" data-mv="1" aria-label="Próximo ano">›</button></span>
 </div></div>
-<main><div class="wrap">
-<div class="seg2 dbar" id="dvis" role="group" aria-label="Ver"><button type="button" data-v="ass">Assembleias</button><button type="button" data-v="des">Designação</button></div>
+<main><div class="wrap dw">
+<div class="ftop"><div class="seg2" id="dvis" role="group" aria-label="Ver"><button type="button" data-v="ass">Assembleias</button><button type="button" data-v="imp">Impressão da Tabela</button></div><div class="seg2" id="dgr" role="group" aria-label="Time"></div></div>
 <div id="dass">
-<div class="ftop"><div class="seg2" id="dgr" role="group" aria-label="Time"></div><label class="chk"><input type="checkbox" id="dpend"> Só com pendência</label><label class="chk"><input type="checkbox" id="dtd"> Todas as datas</label></div>
-<div class="dexp" id="dexp"><button type="button" class="pri" data-x="tab">Imprimir tabela (PDF)</button><button type="button" class="comp" data-x="comp" title="Compartilhar a tabela" aria-label="Compartilhar a tabela"></button><button type="button" data-x="org">Folha de organização (PDF)</button><button type="button" data-x="xls">Exportar Excel</button><label class="chk"><input type="checkbox" id="ddois"> Incluir o mês seguinte</label></div>
+<div class="dexp"><button type="button" id="dnew">+ Nova assembleia</button><button type="button" id="dcop" class="pri" hidden></button><button type="button" id="dxls" data-x="xls">Exportar Excel</button><label class="chk"><input type="checkbox" id="dmais"> Mostrar conselho, demonstrativo e lembrete</label></div>
 <p class="ftot" id="dtot" role="status"></p>
-<div id="dlist"></div>
-<button type="button" id="dnew">+ Nova assembleia</button>
+<div id="dlist" class="dcx"></div><datalist id="dcl"></datalist>
 </div>
-<div id="ddes" hidden>
-<button type="button" id="ddpdf">Exportar PDF</button>
-<div id="dgl" class="fcols"></div>
-<button type="button" id="dgnew">+ Nova designação</button>
+<div id="dimp" hidden>
+<div class="dexp" id="dexp"><select id="dpm" aria-label="Mês"></select><button type="button" class="pri" data-x="tab">Imprimir (PDF)</button><button type="button" class="comp" data-x="comp" title="Compartilhar o PDF" aria-label="Compartilhar o PDF"></button></div>
+<div id="dilist"></div>
 </div>
 </div></main>
 </div>
@@ -390,23 +387,14 @@
 <div class="two"><label>Time<select name="grupo"><option>Alfa</option><option>Beta</option></select></label><label>Tipo<select name="tipo"><option>AGO</option><option>AGE</option></select></label></div>
 <div class="two"><label>Data<input name="data" type="date"></label><label>Hora<input name="hora" type="time"></label></div>
 <div class="two"><label>Modalidade<input name="modalidade" list="dlm" maxlength="40" autocomplete="off"><datalist id="dlm"></datalist></label><label>Local<input name="local" list="dll" maxlength="60" autocomplete="off"><datalist id="dll"></datalist></label></div>
-<label>Dupla responsável<input name="dupla" list="dld" maxlength="60" autocomplete="off"><datalist id="dld"></datalist></label>
+<div class="two"><label>Dupla<input name="dupla" list="dld" maxlength="60" autocomplete="off"><datalist id="dld"></datalist></label><label>Responsável<input name="responsavel" list="dlr" maxlength="60" autocomplete="off"><datalist id="dlr"></datalist></label></div>
 <div class="two"><label>Mandato<input name="mandato" maxlength="30" autocomplete="off"></label><label>Eleição<select name="eleicao"><option value=""></option><option>Sim</option><option>Não</option><option>Ver</option></select></label></div>
-<div class="two"><label>Vencimento do certificado digital<input name="cert_venc" type="date"></label><label>Observação do certificado<input name="cert_nota" maxlength="40" autocomplete="off"></label></div>
+<label>Vencimento do certificado digital<input name="cert" maxlength="40" placeholder="dd/mm/aaaa" autocomplete="off"></label>
 <div class="two"><label>Elevadores<input name="elevadores" inputmode="numeric" maxlength="2" autocomplete="off"></label><label>Link (Múltipla ou Jr/Financeiro)<input name="link" maxlength="60" autocomplete="off"></label></div>
 <div class="two"><label>Antecedência AGO<input name="antec_ago" maxlength="30" autocomplete="off"></label><label>Antecedência AGE<input name="antec_age" maxlength="30" autocomplete="off"></label></div>
 <label>Quem preside / observação<input name="observacao" autocomplete="off"></label>
 <div class="err" id="derr" role="alert"></div>
 <div class="row"><button type="button" class="danger" id="ddel">Excluir</button><span class="sp"></span><button type="button" id="dc">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
-</form></dialog>
-
-<dialog id="gddlg"><form id="gdfrm" novalidate autocomplete="off">
-<h3 id="gdt" tabindex="-1" autofocus></h3>
-<label>Condomínio<input name="nome" maxlength="120" autocomplete="off"></label>
-<label>Responsável<input name="grupo" list="gdgs" maxlength="40" autocomplete="off"><datalist id="gdgs"></datalist></label>
-<label>Síndico<input name="sindico" maxlength="80" autocomplete="off"></label>
-<div class="err" id="gderr" role="alert"></div>
-<div class="row"><button type="button" class="danger" id="gddel">Excluir</button><span class="sp"></span><button type="button" id="gdc">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
 </form></dialog>
 
 <dialog id="edlg"><form id="efrm" novalidate autocomplete="off">
