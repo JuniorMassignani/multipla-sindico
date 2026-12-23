@@ -4,7 +4,7 @@ const FIELDS = [['cnpj','CNPJ'],['endereco','Endereço'],['cidade','Cidade / UF'
 const CARD = ['cnpj','endereco','cidade','cep','obs'];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let condos = [], manuts = [], aptos = [], leits = [], finC = [], finM = [], finX = [], finA = [], nfC = [], nfM = [], nfS = [], nfN = [], finE = [], editing = null;
+let condos = [], manuts = [], aptos = [], leits = [], finC = [], finM = [], finX = [], finA = [], nfC = [], nfM = [], nfS = [], nfN = [], finE = [], admA = [], admD = [], editing = null;
 
 function maskCnpj(v){const d=v.replace(/\D/g,'').slice(0,14);return d.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1/$2').replace(/(\d{4})(\d)/,'$1-$2')}
 // telefone (__) _____-____ ; se tiver letras (ex.: e-mail antigo) não mexe
@@ -26,16 +26,17 @@ function ficha(c){
 }
 
 // permissões da pessoa (Equipe): abas visíveis e condomínios liberados (admin vê tudo)
-// partes do Setor Financeiro: 'fin' = Envio Mensal Balancetes, 'finc' = Contas Pool/Acerto, 'fina' = Controle API Sicredi, 'finn' = Emissões de NF, 'fine' = Acesso Manut Elevador
-const ABAS=['cad','man','relm','lei','rell','fin','finc','fina','finn','fine'];
+// partes do Setor Financeiro: 'fin' = Envio Mensal Balancetes, 'finc' = Contas Pool/Acerto, 'fina' = Controle API Sicredi, 'finn' = Emissões de NF, 'fine' = Acesso Manut Elevador; do Administrativo: 'adma' = Controle de Assembleias
+const ABAS=['cad','man','relm','lei','rell','fin','finc','fina','finn','fine','adma'];
 // 'rel' era a aba única de Relatórios: quem tinha ela continua vendo as duas novas
 const expAbas=a=>a?a.flatMap(t=>t==='rel'?['relm','rell']:[t]):a;
-// o Financeiro só aparece para Adm Master ou para quem tem um perfil com ele: acesso antigo (sem perfil) não inclui
-const minhasAbas=()=>!me||me.admin?ABAS:!me.abas||!me.abas.length?ABAS.filter(t=>!t.startsWith('fin')):ABAS.filter(t=>expAbas(me.abas).includes(t));
+const setor=t=>/^(fin|adm)/.test(t)?t.slice(0,3):null; // aba do menu que junta várias permissões
+// Financeiro e Administrativo só aparecem para Adm Master ou para quem tem um perfil com eles: acesso antigo (sem perfil) não inclui
+const minhasAbas=()=>!me||me.admin?ABAS:!me.abas||!me.abas.length?ABAS.filter(t=>!setor(t)):ABAS.filter(t=>expAbas(me.abas).includes(t));
 const condoOk=id=>!me||me.admin||!me.condos||me.condos.includes(id);
-function aplicaPerm(){const ab=[...new Set(minhasAbas().map(t=>t.startsWith('fin')?'fin':t))];for(const b of document.querySelectorAll('nav .tab'))b.hidden=!ab.includes(b.dataset.tab);
+function aplicaPerm(){const ab=[...new Set(minhasAbas().map(t=>setor(t)||t))];for(const b of document.querySelectorAll('nav .tab'))b.hidden=!ab.includes(b.dataset.tab);
   if(!ab.includes(tab))showTab(ab[0]);$('#add').hidden=!!(me&&!me.admin&&me.condos)}
-async function load(){ condos = (await S.all('condominios')).filter(c=>condoOk(c.id)); manuts = (await S.all('manutencoes')).filter(r=>condoOk(r.condominio_id)); aptos = (await S.all('apartamentos')).filter(r=>condoOk(r.condominio_id)); leits = (await S.all('leituras')).filter(r=>condoOk(r.condominio_id)); finC = (await S.all('fin_condominios')).filter(r=>condoOk(r.id)); finM = (await S.all('fin_mensal')).filter(r=>condoOk(r.condominio_id)); finX = await S.all('fin_contas'); finA = await S.all('fin_api'); nfC = (await S.all('fin_nf_condominios')).filter(r=>condoOk(r.id)); nfM = (await S.all('fin_nf')).filter(r=>condoOk(r.condominio_id)); nfS = await S.all('fin_nf_clientes'); nfN = await S.all('fin_nf_seguros'); finE = await S.all('fin_acessos'); render(); renderMan(); renderLei(); if(tab==='relm'||tab==='rell')renderRel(); if(tab==='fin')renderFin(); if($('#lgrid').open)drawGrid(); }
+async function load(){ condos = (await S.all('condominios')).filter(c=>condoOk(c.id)); manuts = (await S.all('manutencoes')).filter(r=>condoOk(r.condominio_id)); aptos = (await S.all('apartamentos')).filter(r=>condoOk(r.condominio_id)); leits = (await S.all('leituras')).filter(r=>condoOk(r.condominio_id)); finC = (await S.all('fin_condominios')).filter(r=>condoOk(r.id)); finM = (await S.all('fin_mensal')).filter(r=>condoOk(r.condominio_id)); finX = await S.all('fin_contas'); finA = await S.all('fin_api'); nfC = (await S.all('fin_nf_condominios')).filter(r=>condoOk(r.id)); nfM = (await S.all('fin_nf')).filter(r=>condoOk(r.condominio_id)); nfS = await S.all('fin_nf_clientes'); nfN = await S.all('fin_nf_seguros'); finE = await S.all('fin_acessos'); admA = await S.all('adm_assembleias'); admD = await S.all('adm_designacoes'); render(); renderMan(); renderLei(); if(tab==='relm'||tab==='rell')renderRel(); if(tab==='fin')renderFin(); if(tab==='adm')renderAdm(); if($('#lgrid').open)drawGrid(); }
 
 function render(){
   const q=$('#q').value.trim().toLowerCase();
@@ -109,9 +110,10 @@ let tab=localStorage.getItem('ms.tab')||'cad';if(tab==='rel')tab=localStorage.ge
 function showTab(t){
   tab=t;localStorage.setItem('ms.tab',t);
   for(const b of document.querySelectorAll('nav .tab')){const on=b.dataset.tab===t;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');if(on)$('#sec').textContent=b.textContent.trim()}
-  $('#cadv').hidden=t!=='cad';$('#manv').hidden=t!=='man';$('#leiv').hidden=t!=='lei';$('#relv').hidden=t!=='relm'&&t!=='rell';$('#finv').hidden=t!=='fin';
+  $('#cadv').hidden=t!=='cad';$('#manv').hidden=t!=='man';$('#leiv').hidden=t!=='lei';$('#relv').hidden=t!=='relm'&&t!=='rell';$('#finv').hidden=t!=='fin';$('#admv').hidden=t!=='adm';
   if(t==='relm'||t==='rell')try{renderRel()}catch(e){}
   if(t==='fin')try{renderFin()}catch(e){}
+  if(t==='adm')try{renderAdm()}catch(e){}
 }
 for(const b of document.querySelectorAll('nav .tab'))b.addEventListener('click',()=>{showTab(b.dataset.tab);scrollTo(0,0)});
 // menu lateral: fixo no computador; no celular abre pelos três tracinhos e some depois da escolha
@@ -1542,6 +1544,205 @@ async function acePdf(){
 }
 finExporta('#eexp',()=>'ace'+egr,acePdf,aceXlsx,aceArq);
 
+// ---------- Setor Administrativo ----------
+// Controle de Assembleias. admA: assembleias; admD: quem da equipe cuida de cada condomínio
+let dref=null,dgr='',dpend=false,dtd=false,ddois=localStorage.getItem('ms.ddois')==='1',dvis='ass',ded=null,dded=null;
+// etapas de cada assembleia e quantos dias antes dela precisam estar prontas
+const ADE=[['aprovado','Confirmada'],['minuta','Minuta',45],['edital','Edital',45],['env_elevador','Elevador',45],['env_conselho','Conselho',5],['env_demonst','Demonst.',2],['env_lembrete','Lembrete',2]];
+const DIAS=['DOM','SEG','TERÇA','QUARTA','QUINTA','SEXTA','SÁB'];
+const dDia=d=>DIAS[new Date(d+'T12:00').getDay()],dBr=d=>d.split('-').reverse().join('/');
+const dMenos=(d,n)=>{const x=new Date(d+'T12:00Z');x.setUTCDate(x.getUTCDate()-n);return x.toISOString().slice(0,10)};
+const dUsa=(a,k)=>k!=='env_elevador'||a.elevadores!==0||a[k]; // sem elevador, não há o que enviar
+const dFalta=a=>!a.realizada&&ADE.some(([k])=>dUsa(a,k)&&!a[k]);
+const dOrd=(a,b)=>(a.data||'9').localeCompare(b.data||'9')||(a.hora||'').localeCompare(b.hora||'')||a.nome.localeCompare(b.nome,'pt-BR');
+const dMes=(ref,g)=>admA.filter(a=>(a.data||'').slice(0,7)===ref&&(!g||a.grupo===g)).sort(dOrd);
+// começa no mês da próxima assembleia
+const dIni=()=>admA.filter(a=>a.data&&!a.realizada&&a.data>=today()).map(a=>a.data.slice(0,7)).sort()[0]||curRef();
+async function admSalva(t,a,patch){const r={...a,...patch};delete r._local;await S.save(t,r)}
+function renderAdm(){
+  if(!dref&&admA.length)dref=dIni();const ref=dref||curRef(),des=dvis==='des',q=semAc($('#dq').value).trim().toLowerCase(),acha=(...t)=>!q||semAc(t.join(' ')).toLowerCase().includes(q);
+  for(const b of $('#dvis').children){b.classList.toggle('on',b.dataset.v===dvis);b.setAttribute('aria-pressed',b.dataset.v===dvis)}
+  $('#dass').hidden=des;$('#ddes').hidden=!des;$('#dref').hidden=des;$('#dq').placeholder=des?'Buscar condomínio ou síndico':'Buscar condomínio ou responsável';
+  if(des){renderDes(acha);return}
+  $('#dref b').textContent=refName(ref);$('#dpend').checked=dpend;$('#dtd').checked=dtd;$('#ddois').checked=ddois;$('#dexp [data-x=comp]').hidden=!podeComp;
+  // a busca procura em todos os meses
+  const tudo=dtd||!!q,base=tudo?[...admA].sort(dOrd):dMes(ref),n=g=>base.filter(a=>!g||a.grupo===g).length;
+  $('#dgr').innerHTML=['','Alfa','Beta'].map(g=>`<button type="button" data-r="${g}" class="${g===dgr?'on':''}" aria-pressed="${g===dgr}">${g?'Time '+g:'Todos'} <small>${n(g)}</small></button>`).join('');
+  const l=base.filter(a=>(!dgr||a.grupo===dgr)&&(!dpend||dFalta(a))&&acha(a.nome,a.dupla||'',a.observacao||'',a.tipo)),hoje=today(),sem=admA.filter(a=>!a.data).length;
+  const feitas=l.filter(a=>a.realizada).length,conf=l.filter(a=>!a.realizada&&a.aprovado).length,ac=l.length-feitas-conf;
+  $('#dtot').textContent=[l.length?l.length+(l.length===1?' assembleia':' assembleias'):'',feitas?feitas+(feitas===1?' realizada':' realizadas'):'',conf?conf+(conf===1?' confirmada':' confirmadas'):'',ac?ac+' a confirmar':'',!tudo&&sem?sem+' sem data (veja em Todas as datas)':''].filter(Boolean).join(' · ');
+  const qs=new Map();for(const a of l){const k=(a.data||'').slice(0,7)+'|'+a.grupo;qs.has(k)?qs.get(k).push(a):qs.set(k,[a])}
+  $('#dlist').innerHTML=[...qs].sort(([a],[b])=>(a[0]==='|')-(b[0]==='|')||a.localeCompare(b)).map(([k,l])=>{const[r,g]=k.split('|');return`<section class="fg2"><h2>${r?refName(r):'Sem data'} · Time ${esc(g)}<span class="nt2">${l.length}</span></h2>
+<div class="fh dh"><span>Condomínio</span>${ADE.map(([,t,d])=>`<span>${t}${d?`<small>${d} dias antes</small>`:''}</span>`).join('')}<span>Situação</span></div>
+${l.map(a=>`<div class="fl asl${a.realizada?' rz':a.aprovado?' ap':' cf'}" data-id="${esc(a.id)}">
+<div class="dn"><button type="button" class="fn" data-f="ed" title="Editar">${esc(a.nome)}</button>
+<b>${a.data?dBr(a.data).slice(0,5)+' · '+dDia(a.data):'Sem data'}${a.hora?' · '+esc(a.hora):''} · ${esc(a.tipo)}</b>
+<span>${esc([a.modalidade,a.local,a.dupla].filter(Boolean).join(' · '))}</span>
+<small>${[a.mandato?'Mandato: '+esc(a.mandato):'',a.eleicao?'Eleição: '+esc(a.eleicao):'',a.elevadores!=null?a.elevadores+(a.elevadores===1?' elevador':' elevadores'):'',a.cert_venc?(a.cert_venc<hoje?`<b class="dv">Cert. digital venceu ${dBr(a.cert_venc)}</b>`:'Cert. digital até '+dBr(a.cert_venc)):a.cert_nota?'Cert. digital: '+esc(a.cert_nota):'',(a.tipo==='AGE'?a.antec_age:a.antec_ago)?'Antecedência: '+esc(a.tipo==='AGE'?a.antec_age:a.antec_ago):'',a.link?'Link: '+esc(a.link):'',a.observacao?esc(a.observacao):''].filter(Boolean).join(' · ')}</small></div>
+${ADE.map(([k,t,d])=>{if(!dUsa(a,k))return`<span class="ds"><span>${t}</span>Não tem</span>`;const lim=d&&a.data?dMenos(a.data,d):'',tarde=!a[k]&&!a.realizada&&lim&&lim<hoje;
+return`<button type="button" class="ae${a[k]?' on':tarde?' at':''}" data-f="${k}" aria-pressed="${!!a[k]}" aria-label="${t} de ${esc(a.nome)}${a[k]?', feito':tarde?', atrasado':''}"><span>${t}</span><b>${a[k]?'✓ OK':k==='aprovado'?'A confirmar':lim?'até '+dBr(lim).slice(0,5):'Falta'}</b></button>`}).join('')}
+<button type="button" class="ae${a.realizada?' on':''}" data-f="realizada" aria-pressed="${!!a.realizada}" aria-label="${esc(a.nome)}: assembleia realizada"><span>Situação</span><b>${a.realizada?'✓ Realizada':'Realizada?'}</b></button>
+</div>`).join('')}</section>`}).join('')||`<div class="empty">${!admA.length?'Nenhuma assembleia cadastrada.':dpend&&!q?'Nenhuma pendência.':q?'Nada encontrado.':'Nenhuma assembleia em '+refName(ref)+'.'}</div>`;
+}
+$('#dvis').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){dvis=b.dataset.v;$('#dq').value='';renderAdm()}});
+$('#dq').addEventListener('input',()=>renderAdm());
+$('#dref').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;dref=(+b.dataset.mv>0?nextRef:prevRef)(dref||curRef());dtd=false;$('#dq').value='';renderAdm()});
+$('#dgr').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){dgr=b.dataset.r;renderAdm()}});
+$('#dpend').addEventListener('change',e=>{dpend=e.target.checked;renderAdm()});
+$('#dtd').addEventListener('change',e=>{dtd=e.target.checked;renderAdm()});
+$('#ddois').addEventListener('change',e=>{ddois=e.target.checked;localStorage.setItem('ms.ddois',ddois?'1':'')});
+$('#dlist').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-f]');if(!b)return;const id=b.closest('[data-id]').dataset.id,k=b.dataset.f,a=admA.find(x=>x.id===id);if(!a)return;
+  if(k==='ed'){openAss(a);return}
+  const v=!a[k];await admSalva('adm_assembleias',a,{[k]:v});await load();
+  if(k!=='realizada'){finSalvo(ADE.find(x=>x[0]===k)[1]+(v?': OK em ':': volta a faltar em ')+a.nome);return}
+  finSalvo(a.nome+(v?': realizada':': volta a ficar em aberto'));
+  if(v)proxima(a);
+});
+// a AGO se repete todo ano: ao terminar uma, oferece deixar a do ano seguinte prevista
+function proxima(a){
+  if(a.tipo!=='AGO'||!a.data)return;const ano=+a.data.slice(0,4)+1,igual=x=>semAc(x).toUpperCase().trim();
+  if(admA.some(x=>x.tipo==='AGO'&&igual(x.nome)===igual(a.nome)&&(x.data||'').startsWith(ano)))return;
+  const data=ano+(a.data.slice(4)==='-02-29'?'-02-28':a.data.slice(4));
+  $('#askt').textContent='Criar a previsão de '+ano+'?';$('#askp').textContent=a.nome+' entra em '+dBr(data)+', com a data a confirmar e todas as etapas em aberto.';
+  const d=$('#ask'),ok=$('#askok');ok.textContent='Criar';d.returnValue='';d.showModal();
+  d.onclose=async()=>{ok.textContent='Excluir';if(d.returnValue!=='y')return;
+    const r={...a,data,eleicao:null,observacao:null,realizada:false};for(const[k]of ADE)r[k]=false;for(const k of ['id','_local','created_at','updated_at','updated_by'])delete r[k];
+    await S.save('adm_assembleias',r);await load();finSalvo('Previsão de '+ano+' criada')};
+}
+const DCP=['nome','grupo','tipo','data','hora','modalidade','local','dupla','mandato','eleicao','cert_venc','cert_nota','elevadores','link','antec_ago','antec_age','observacao'];
+function openAss(a){
+  ded=a;const x=$('#dfrm');x.reset();$('#derr').textContent='';$('#dt2').textContent=a?a.nome:'Nova assembleia';$('#ddel').hidden=!a;
+  const lista=(id,k)=>$(id).innerHTML=[...new Set(admA.map(y=>y[k]).filter(Boolean))].sort((p,q)=>p.localeCompare(q,'pt-BR')).map(v=>`<option value="${esc(v)}">`).join('');
+  lista('#dln','nome');lista('#dlm','modalidade');lista('#dll','local');lista('#dld','dupla');
+  for(const n of DCP)if(a&&a[n]!=null)x[n].value=a[n];
+  if(!a){if(dgr)x.grupo.value=dgr}
+  $('#ddlg').showModal();
+}
+$('#dnew').addEventListener('click',()=>openAss(null));
+$('#dc').addEventListener('click',()=>$('#ddlg').close());
+$('#dfrm').addEventListener('submit',async e=>{
+  e.preventDefault();const x=e.target,err=$('#derr'),r={};for(const n of DCP)r[n]=x[n].value.trim()||null;
+  if(!r.nome){err.textContent='Informe o condomínio.';return}
+  if(x.data.validity.badInput||x.cert_venc.validity.badInput||x.hora.validity.badInput){err.textContent='Confira as datas e a hora.';return}
+  if(r.elevadores!=null&&!/^\d{1,2}$/.test(r.elevadores)){err.textContent='Elevadores: use só o número.';return}
+  r.elevadores=r.elevadores==null?null:+r.elevadores;if(r.hora)r.hora=r.hora.slice(0,5);
+  const novo=!ded;await admSalva('adm_assembleias',ded||{realizada:false,deleted:false,...Object.fromEntries(ADE.map(([k])=>[k,false]))},r);
+  $('#ddlg').close();if(novo&&r.data)dref=r.data.slice(0,7);await load();finSalvo('Salvo');
+});
+const admExclui=(t,a,titulo,txt)=>{$('#askt').textContent=titulo;$('#askp').textContent=txt;const d=$('#ask');d.returnValue='';d.showModal();
+  d.onclose=async()=>{if(d.returnValue!=='y')return;await S.remove(t,a.id);await load();finSalvo('Excluído')}};
+$('#ddel').addEventListener('click',()=>{const a=ded;$('#ddlg').close();admExclui('adm_assembleias',a,'Excluir a assembleia?',a.nome+(a.data?' ('+dBr(a.data)+')':'')+' sai do controle.')});
+
+// Designação: um quadro por pessoa da equipe
+const desGrupos=()=>[...new Set(admD.map(a=>a.grupo))].sort((a,b)=>/^grupo/i.test(b)-/^grupo/i.test(a)||a.localeCompare(b,'pt-BR',{numeric:true}));
+const desLinhas=g=>admD.filter(a=>a.grupo===g).sort((a,b)=>porOrdem(a,b)||a.nome.localeCompare(b.nome,'pt-BR',{numeric:true}));
+function renderDes(acha){
+  $('#dgl').innerHTML=desGrupos().map(g=>[g,desLinhas(g).filter(a=>acha(a.nome,a.sindico||'',g))]).filter(x=>x[1].length).map(([g,l])=>`<section class="c xc"><h2 class="xdh">${esc(g)} <small>${l.length}</small></h2>${l.map(a=>`<div class="xi"><button type="button" class="xn" data-id="${esc(a.id)}" title="Editar">${esc(a.nome)}</button><span class="xs">${esc(a.sindico||'')}</span></div>`).join('')}</section>`).join('')||`<div class="empty">${admD.length?'Nada encontrado.':'Nenhuma designação cadastrada.'}</div>`;
+}
+function openDes(a){
+  dded=a;const x=$('#gdfrm');x.reset();$('#gderr').textContent='';$('#gdt').textContent=a?a.nome:'Nova designação';$('#gddel').hidden=!a;
+  $('#gdgs').innerHTML=desGrupos().map(g=>`<option value="${esc(g)}">`).join('');
+  if(a)for(const n of ['nome','grupo','sindico'])x[n].value=a[n]||'';
+  $('#gddlg').showModal();
+}
+$('#dgl').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)openDes(admD.find(a=>a.id===b.dataset.id))});
+$('#dgnew').addEventListener('click',()=>openDes(null));
+$('#gdc').addEventListener('click',()=>$('#gddlg').close());
+$('#gdfrm').addEventListener('submit',async e=>{
+  e.preventDefault();const x=e.target,t=n=>x[n].value.trim()||null,g=t('grupo');
+  if(!t('nome')||!g){$('#gderr').textContent='Informe o condomínio e o responsável.';return}
+  const fim=Math.max(0,...admD.filter(y=>y.grupo===g).map(y=>y.ordem||0))+1;
+  await admSalva('adm_designacoes',dded||{deleted:false},{nome:t('nome'),grupo:g,sindico:t('sindico'),ordem:dded&&dded.grupo===g?dded.ordem:fim});
+  $('#gddlg').close();await load();finSalvo('Salvo');
+});
+$('#gddel').addEventListener('click',()=>{const a=dded;$('#gddlg').close();admExclui('adm_designacoes',a,'Excluir a designação?',a.nome+' sai de '+a.grupo+'.')});
+
+// o que vai para os arquivos: o mês da tela (e o seguinte, se marcado) ou todas as datas
+const dMeses=()=>{const r=dref||curRef();return dtd?[...new Set(admA.filter(a=>a.data).map(a=>a.data.slice(0,7)))].sort():ddois?[r,nextRef(r)]:[r]};
+const dNome=()=>(dtd?'todas':dMeses().map(r=>refName(r).replace('/',' ')).join(' e '))+(dgr?' - Time '+dgr:'');
+const dSo=a=>!a||/^\*+$/.test(a)?'':a;
+async function tabelaPdf(){
+  const{doc,lg}=await novoPDF(),T=['CONDOMÍNIO','DATA','DIA','LOCAL','MODALIDADE','HORA','TIPO','RESP.'],L=[46,19,16,26,23,12,11,29],X=L.map((_,i)=>14+L.slice(0,i).reduce((s,w)=>s+w,0));let y,algum=false;
+  const topo=()=>{cabec(doc,lg,'ASSEMBLEIAS');y=43};
+  const cab=t=>{doc.setFillColor(31,56,100);doc.rect(14,y,182,8,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(12.5);doc.text(t,105,y+5.7,{align:'center'});y+=8;
+    doc.setTextColor(0);doc.setFillColor(225,225,225);doc.rect(14,y,182,6,'F');doc.setFontSize(8);T.forEach((h,i)=>i?doc.text(h,X[i]+L[i]/2,y+4.2,{align:'center'}):doc.text(h,X[i]+1.5,y+4.2));y+=6};
+  topo();
+  for(const r of dMeses())for(const g of dgr?[dgr]:['Alfa','Beta']){
+    const l=dMes(r,g);if(!l.length)continue;algum=true;const t='ASSEMBLEIAS '+refName(r).replace('/',' ').toUpperCase()+' - TIME '+g.toUpperCase();
+    if(y+30>281){doc.addPage();topo()}
+    cab(t);
+    for(const a of l){
+      doc.setFontSize(8.5);doc.setFont('helvetica','bold');
+      const c=[a.nome,dBr(a.data),dDia(a.data),dSo(a.local),a.modalidade||'',a.hora||'',a.tipo,a.dupla||''].map((s,i)=>doc.splitTextToSize(s,L[i]-2)),h=Math.max(...c.map(z=>z.length))*3.6+2.6;
+      if(y+h>281){doc.addPage();topo();cab(t+' (cont.)');doc.setFontSize(8.5)}
+      doc.setDrawColor(150);doc.setLineWidth(.15);
+      c.forEach((s,i)=>{doc.rect(X[i],y,L[i],h);s.forEach((z,k)=>i?doc.text(z,X[i]+L[i]/2,y+4.1+k*3.6,{align:'center'}):doc.text(z,X[i]+1.5,y+4.1+k*3.6))});
+      doc.setDrawColor(0);y+=h;
+    }
+    y+=8;
+  }
+  if(!algum)throw new Error('Nenhuma assembleia para imprimir neste mês.');
+  rodape(doc);
+  return new File([doc.output('blob')],'Assembleias - '+dNome()+'.pdf',{type:'application/pdf'});
+}
+// folha para preencher à mão: só condomínio e data vêm prontos
+async function folhaPdf(){
+  const{lg}=await novoPDF(),doc=new jspdf.jsPDF({unit:'mm',format:'a4',orientation:'landscape'});
+  const T=[['CONDOMÍNIO'],['DATA'],['MINUTA ATA','45 dias antes'],['CONFERIR ENVIO EDITAL E-MAIL','45 dias antes'],['CONFERIR ENVIO ELEVADOR','45 dias antes'],['CONFERIR APROV. CONSELHO FISCAL','5 dias antes'],['ENVIO DO LINK PARA SÍNDICO','4 dias antes'],['ENVIO LEMBRETE COM DEMONSTRATIVO','4 dias antes'],['APROV. CONTAS'],['PREVISÃO ORÇ.'],['ATA POR E-MAIL'],['ATUALIZAR GESTÃO']];
+  const L=[45,19,18,23,22,26,22,30,18,19,17,18],X=L.map((_,i)=>10+L.slice(0,i).reduce((s,w)=>s+w,0)),W=277,H=6.6;let y,p=0;
+  const l=dMeses().flatMap(r=>dMes(r,dgr)).filter(a=>!a.realizada).sort(dOrd);
+  const topo=()=>{if(p++)doc.addPage();if(lg)doc.addImage(lg,'PNG',10,6,12,12);doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('ORGANIZAÇÃO DAS ASSEMBLEIAS - '+dNome().toUpperCase(),148.5,14,{align:'center'});y=21;
+    doc.setFontSize(7);T.forEach(([,d],i)=>{if(d){doc.setTextColor(...(d[0]==='4'&&d[1]==='5'?[0,0,200]:[192,0,0]));doc.text(d,X[i]+L[i]/2,y,{align:'center'})}});doc.setTextColor(0);y+=1.5;
+    doc.setFillColor(217,226,243);doc.setDrawColor(90);doc.setLineWidth(.2);doc.rect(10,y,W,11,'F');T.forEach(([t],i)=>{doc.rect(X[i],y,L[i],11);const s=doc.splitTextToSize(t,L[i]-2);s.forEach((z,k)=>doc.text(z,X[i]+L[i]/2,y+6.4+(k-(s.length-1)/2)*2.9,{align:'center'}))});y+=11};
+  topo();let i=0;
+  // completa a página com linhas em branco
+  while(i<l.length||y+H<=199){
+    if(y+H>199)topo();const a=l[i++];doc.setDrawColor(90);T.forEach((_,k)=>doc.rect(X[k],y,L[k],H));
+    if(a){doc.setFont('helvetica','bold');let f=8;doc.setFontSize(f);while(doc.getTextWidth(a.nome)>L[0]-2&&f>5)doc.setFontSize(f-=.5);doc.text(a.nome,X[0]+1.2,y+4.3);doc.setFontSize(8);doc.text(dBr(a.data),X[1]+L[1]/2,y+4.3,{align:'center'})}
+    y+=H;
+  }
+  const n=doc.getNumberOfPages();for(let k=1;k<=n;k++){doc.setPage(k);doc.setFont('courier','normal');doc.setFontSize(7.5);doc.text('Emitido em '+agora()+' - Múltipla Pro',10,205);doc.text(k+' de '+n,287,205,{align:'right'})}
+  return new File([doc.output('blob')],'Folha de assembleias - '+dNome()+'.pdf',{type:'application/pdf'});
+}
+function assXlsx(){
+  const C=['Condomínio','Data','Dia','Tipo','Hora','Modalidade','Local','Responsável','Mandato','Venc. cert. digital','Eleição','Link','Elevadores','Antec. AGO','Antec. AGE',...ADE.map(x=>x[1]),'Realizada','Observação'],v=C.slice(1).map(()=>'');
+  const rows=[['Controle de Assembleias - '+dNome(),...v]],est=[1],bloco=(t,l)=>{if(!l.length)return;rows.push(['',...v],[t,...v],C);est.push(0,1,2);
+    for(const a of l){rows.push([a.nome,a.data?dBr(a.data):'',a.data?dDia(a.data):'',a.tipo,a.hora||'',a.modalidade||'',dSo(a.local),a.dupla||'',a.mandato||'',a.cert_venc?dBr(a.cert_venc):a.cert_nota||'',a.eleicao||'',a.link||'',a.elevadores==null?'':String(a.elevadores),a.antec_ago||'',a.antec_age||'',...ADE.map(([k])=>a[k]?'OK':dUsa(a,k)?'':'Não tem'),a.realizada?'Sim':'',a.observacao||'']);est.push(a.aprovado?3:4)}};
+  const gs=dgr?[dgr]:['Alfa','Beta'];
+  for(const r of dMeses())for(const g of gs)bloco(refName(r)+' - Time '+g,dMes(r,g));
+  if(dtd)for(const g of gs)bloco('Sem data - Time '+g,admA.filter(a=>!a.data&&a.grupo===g).sort(dOrd));
+  return new File([XL.toXLSX(rows,[],{larguras:[28,12,10,7,8,14,14,18,10,14,9,14,11,12,12,...ADE.map(()=>11),11,28],estilos:est})],'Controle de Assembleias - '+dNome()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+async function desPdf(){
+  const{lg}=await novoPDF(),doc=new jspdf.jsPDF({unit:'mm',format:'a4',orientation:'landscape'}),CW=68,cols=[0,1,2,3].map(()=>22);
+  const topo=()=>{if(lg)doc.addImage(lg,'PNG',10,6,12,12);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('DESIGNAÇÃO DAS ASSEMBLEIAS',148.5,14,{align:'center'})};
+  const corta=(t,w)=>{let f=7;doc.setFontSize(f);while(doc.getTextWidth(t)>w&&f>4.5)doc.setFontSize(f-=.25);return t};
+  topo();
+  desGrupos().forEach((g,i)=>{
+    // os quatro primeiros lado a lado; os outros, onde sobrar mais espaço
+    const c=i<4?i:cols.indexOf(Math.min(...cols)),x=10+c*(CW+1.6);let y=cols[c]+(i<4?0:4);
+    const cab=t=>{doc.setFillColor(31,56,100);doc.rect(x,y,CW,6,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.text(corta(t,CW-22),x+1.5,y+4.1);doc.setFontSize(7);doc.text('Síndico',x+46,y+4.1);doc.setTextColor(0);y+=6};
+    if(y+12>199){doc.addPage();topo();cols.fill(22);y=22}
+    cab(g);
+    for(const a of desLinhas(g)){if(y+5.6>199){doc.addPage();topo();cols.fill(22);y=22;cab(g+' (cont.)')}
+      doc.setFont('helvetica','normal');doc.setDrawColor(150);doc.setLineWidth(.15);doc.rect(x,y,45,5.6);doc.rect(x+45,y,CW-45,5.6);doc.text(corta(a.nome,43),x+1.2,y+3.8);doc.text(corta(a.sindico||'',CW-47),x+46,y+3.8);y+=5.6}
+    cols[c]=y;
+  });
+  return new File([doc.output('blob')],'Equipe das assembleias.pdf',{type:'application/pdf'});
+}
+const dChave=()=>'ass'+dMeses().join()+dgr+admA.map(a=>a.updated_at||a._local||'').sort().pop();
+$('#dexp .comp').innerHTML=ICO_COMP;
+$('#dexp').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-x]');if(!b)return;const k=b.dataset.x;b.disabled=true;
+  try{
+    if(k==='comp')await compartilhar([await tabelaPdf()],dChave(),'Assembleias');
+    else{baixar(k==='tab'?await tabelaPdf():k==='org'?await folhaPdf():assXlsx());toast(k==='xls'?'Planilha baixada':'PDF baixado')}
+  }catch(err){console.warn(err);toast(err.message||'Não foi possível gerar o arquivo',4000)}
+  finally{b.disabled=false}
+});
+$('#ddpdf').addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;try{baixar(await desPdf());toast('PDF baixado')}catch(err){console.warn(err);toast('Não foi possível gerar o arquivo',4000)}finally{b.disabled=false}});
+
 // Status de sincronização no topo
 async function showSync(){
   const s=await S.status(),el=$('#sync');
@@ -1625,7 +1826,7 @@ async function showApp(session){
   screen('app');$('#teamb').hidden=!me.admin&&!me.gestor;aplicaPerm();
   // mudou a lista de condomínios liberados: baixa tudo de novo
   // (ou ganhou/perdeu o Financeiro: quem perdeu não fica com os dados no aparelho)
-  const sig=JSON.stringify(me.admin?null:me.condos)+minhasAbas().filter(t=>t.startsWith('fin')).map(t=>'+'+t).join('');
+  const sig=JSON.stringify(me.admin?null:me.condos)+minhasAbas().filter(setor).map(t=>'+'+t).join('');
   if(localStorage.getItem('ms.perm')!==sig&&navigator.onLine){localStorage.setItem('ms.perm',sig);await load();showSync();await S.resync();await load();return}
   localStorage.setItem('ms.perm',sig);
   await load();showSync();S.sync();
@@ -1727,7 +1928,7 @@ $('#wre').addEventListener('click',async()=>{const{data:{session}}=await S.sb.au
 S.sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'||ev==='INITIAL_SESSION')setTimeout(()=>showApp(session)) });
 
 // Equipe (só admin)
-const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras',fin:'Financeiro: Envio Mensal Balancetes',finc:'Financeiro: Contas Pool/Acerto',fina:'Financeiro: Controle API Sicredi',finn:'Financeiro: Emissões de NF',fine:'Financeiro: Acesso Manut Elevador'};
+const ABN={cad:'Cadastros',man:'Manutenções',lei:'Leituras',relm:'Relatórios Manutenção',rell:'Relatórios Leituras',fin:'Financeiro: Envio Mensal Balancetes',finc:'Financeiro: Contas Pool/Acerto',fina:'Financeiro: Controle API Sicredi',finn:'Financeiro: Emissões de NF',fine:'Financeiro: Acesso Manut Elevador',adma:'Administrativo: Controle de Assembleias'};
 let teamRows=[],perfis=[],pu=null,pfe=null;
 const nomePerfil=u=>u.admin?'Adm Master':(perfis.find(p=>p.id===u.perfil_id)||{}).nome||'';
 const nomeLocal=id=>(locais.find(l=>l.id===id)||{}).nome||'';

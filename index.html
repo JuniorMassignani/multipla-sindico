@@ -31,6 +31,7 @@
 <button type="button" class="tab" data-tab="lei"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 13l3.5-3.5M12 2v3M9 2h6"/></svg>Leituras</button>
 <button type="button" class="tab" data-tab="rell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/></svg>Relatórios Leituras</button>
 <button type="button" class="tab" data-tab="fin"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4M16 15h1"/></svg>Setor Financeiro</button>
+<button type="button" class="tab" data-tab="adm"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>Setor Administrativo</button>
 <div class="navf">
 <button type="button" id="teamb" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg>Equipe</button>
 <button type="button" id="contab"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Minha conta</button>
@@ -148,6 +149,28 @@
 </div>
 </main>
 </div>
+<div id="admv" hidden>
+<div class="bar"><div class="wrap rbar">
+<div class="seg2" id="dsec" role="group" aria-label="Setor Administrativo"><button type="button" class="on" aria-pressed="true">Controle de Assembleias</button></div>
+<input id="dq" type="search" aria-label="Buscar" autocomplete="off">
+<span class="mp" id="dref"><button type="button" data-mv="-1" aria-label="Mês anterior">‹</button><b></b><button type="button" data-mv="1" aria-label="Próximo mês">›</button></span>
+</div></div>
+<main><div class="wrap">
+<div class="seg2 dbar" id="dvis" role="group" aria-label="Ver"><button type="button" data-v="ass">Assembleias</button><button type="button" data-v="des">Designação</button></div>
+<div id="dass">
+<div class="ftop"><div class="seg2" id="dgr" role="group" aria-label="Time"></div><label class="chk"><input type="checkbox" id="dpend"> Só com pendência</label><label class="chk"><input type="checkbox" id="dtd"> Todas as datas</label></div>
+<div class="dexp" id="dexp"><button type="button" class="pri" data-x="tab">Imprimir tabela (PDF)</button><button type="button" class="comp" data-x="comp" title="Compartilhar a tabela" aria-label="Compartilhar a tabela"></button><button type="button" data-x="org">Folha de organização (PDF)</button><button type="button" data-x="xls">Exportar Excel</button><label class="chk"><input type="checkbox" id="ddois"> Incluir o mês seguinte</label></div>
+<p class="ftot" id="dtot" role="status"></p>
+<div id="dlist"></div>
+<button type="button" id="dnew">+ Nova assembleia</button>
+</div>
+<div id="ddes" hidden>
+<button type="button" id="ddpdf">Exportar PDF</button>
+<div id="dgl" class="fcols"></div>
+<button type="button" id="dgnew">+ Nova designação</button>
+</div>
+</div></main>
+</div>
 </section>
 
 <dialog id="dlg"><form id="frm" novalidate>
@@ -251,7 +274,7 @@
 <h3 id="pft" tabindex="-1" autofocus>Novo perfil</h3>
 <label>Nome do perfil<input name="nome" maxlength="60" autocomplete="off" placeholder="Ex.: Zeladoria"></label>
 <fieldset class="linit"><legend>Abas que aparecem</legend>
-<div class="pabas"><label class="chk"><input type="checkbox" name="aba" value="cad"> Cadastros</label><label class="chk"><input type="checkbox" name="aba" value="man"> Manutenções</label><label class="chk"><input type="checkbox" name="aba" value="relm"> Relatórios Manutenção</label><label class="chk"><input type="checkbox" name="aba" value="lei"> Leituras</label><label class="chk"><input type="checkbox" name="aba" value="rell"> Relatórios Leituras</label><label class="chk"><input type="checkbox" name="aba" value="fin"> Financeiro: Envio Mensal Balancetes</label><label class="chk"><input type="checkbox" name="aba" value="finc"> Financeiro: Contas Pool/Acerto</label><label class="chk"><input type="checkbox" name="aba" value="fina"> Financeiro: Controle API Sicredi</label><label class="chk"><input type="checkbox" name="aba" value="finn"> Financeiro: Emissões de NF</label><label class="chk"><input type="checkbox" name="aba" value="fine"> Financeiro: Acesso Manut Elevador</label></div>
+<div class="pabas"><label class="chk"><input type="checkbox" name="aba" value="cad"> Cadastros</label><label class="chk"><input type="checkbox" name="aba" value="man"> Manutenções</label><label class="chk"><input type="checkbox" name="aba" value="relm"> Relatórios Manutenção</label><label class="chk"><input type="checkbox" name="aba" value="lei"> Leituras</label><label class="chk"><input type="checkbox" name="aba" value="rell"> Relatórios Leituras</label><label class="chk"><input type="checkbox" name="aba" value="fin"> Financeiro: Envio Mensal Balancetes</label><label class="chk"><input type="checkbox" name="aba" value="finc"> Financeiro: Contas Pool/Acerto</label><label class="chk"><input type="checkbox" name="aba" value="fina"> Financeiro: Controle API Sicredi</label><label class="chk"><input type="checkbox" name="aba" value="finn"> Financeiro: Emissões de NF</label><label class="chk"><input type="checkbox" name="aba" value="fine"> Financeiro: Acesso Manut Elevador</label><label class="chk"><input type="checkbox" name="aba" value="adma"> Administrativo: Controle de Assembleias</label></div>
 </fieldset>
 <fieldset class="linit"><legend>Condomínios</legend>
 <label class="chk"><input type="radio" name="modo" value="local"> Só onde a pessoa trabalha</label>
@@ -359,6 +382,31 @@
 <label class="chk"><input type="checkbox" name="dispensa"> Não precisa da API (conta pool, outro banco)</label>
 <div class="err" id="aerr" role="alert"></div>
 <div class="row"><button type="button" class="danger" id="adel">Excluir</button><span class="sp"></span><button type="button" id="ac">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
+</form></dialog>
+
+<dialog id="ddlg"><form id="dfrm" novalidate autocomplete="off">
+<h3 id="dt2" tabindex="-1" autofocus></h3>
+<label>Condomínio<input name="nome" list="dln" maxlength="120" autocomplete="off"><datalist id="dln"></datalist></label>
+<div class="two"><label>Time<select name="grupo"><option>Alfa</option><option>Beta</option></select></label><label>Tipo<select name="tipo"><option>AGO</option><option>AGE</option></select></label></div>
+<div class="two"><label>Data<input name="data" type="date"></label><label>Hora<input name="hora" type="time"></label></div>
+<div class="two"><label>Modalidade<input name="modalidade" list="dlm" maxlength="40" autocomplete="off"><datalist id="dlm"></datalist></label><label>Local<input name="local" list="dll" maxlength="60" autocomplete="off"><datalist id="dll"></datalist></label></div>
+<label>Dupla responsável<input name="dupla" list="dld" maxlength="60" autocomplete="off"><datalist id="dld"></datalist></label>
+<div class="two"><label>Mandato<input name="mandato" maxlength="30" autocomplete="off"></label><label>Eleição<select name="eleicao"><option value=""></option><option>Sim</option><option>Não</option><option>Ver</option></select></label></div>
+<div class="two"><label>Vencimento do certificado digital<input name="cert_venc" type="date"></label><label>Observação do certificado<input name="cert_nota" maxlength="40" autocomplete="off"></label></div>
+<div class="two"><label>Elevadores<input name="elevadores" inputmode="numeric" maxlength="2" autocomplete="off"></label><label>Link (Múltipla ou Jr/Financeiro)<input name="link" maxlength="60" autocomplete="off"></label></div>
+<div class="two"><label>Antecedência AGO<input name="antec_ago" maxlength="30" autocomplete="off"></label><label>Antecedência AGE<input name="antec_age" maxlength="30" autocomplete="off"></label></div>
+<label>Quem preside / observação<input name="observacao" autocomplete="off"></label>
+<div class="err" id="derr" role="alert"></div>
+<div class="row"><button type="button" class="danger" id="ddel">Excluir</button><span class="sp"></span><button type="button" id="dc">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
+</form></dialog>
+
+<dialog id="gddlg"><form id="gdfrm" novalidate autocomplete="off">
+<h3 id="gdt" tabindex="-1" autofocus></h3>
+<label>Condomínio<input name="nome" maxlength="120" autocomplete="off"></label>
+<label>Responsável<input name="grupo" list="gdgs" maxlength="40" autocomplete="off"><datalist id="gdgs"></datalist></label>
+<label>Síndico<input name="sindico" maxlength="80" autocomplete="off"></label>
+<div class="err" id="gderr" role="alert"></div>
+<div class="row"><button type="button" class="danger" id="gddel">Excluir</button><span class="sp"></span><button type="button" id="gdc">Cancelar</button><button class="pri" type="submit">Salvar</button></div>
 </form></dialog>
 
 <dialog id="edlg"><form id="efrm" novalidate autocomplete="off">
