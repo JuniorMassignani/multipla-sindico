@@ -1439,25 +1439,24 @@ finExporta('#nexp',()=>'nf'+nref+nemp,nfPdf,nfXlsx,nfArq);
 // Acumulado: total das notas de cada mês e do ano, por empresa. Emitido = notas marcadas como emitidas.
 $('#nvis').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){nvis=b.dataset.v;$('#fq').value='';renderFin()}});
 const nfAnoRef=()=>nref.slice(0,4);
-// os doze meses de uma empresa; "em aberto" só até o mês atual, porque os próximos ainda não têm nota a emitir
+// os doze meses de uma empresa: v = emitido no mês, ac = acumulado no ano
 function nfMeses(k){
   let ac=0;
-  return MESES.map((nome,i)=>{const ref=nfAnoRef()+'-'+String(i+1).padStart(2,'0'),l=nfConta(nfLinhas(ref,k)),ok=l.filter(x=>x.ok),ab=ref<=curRef()?l.filter(x=>!x.ok):[];
-    ac=Math.round((ac+nfSoma(ok))*100)/100;return{nome,n:ok.length,v:Math.round(nfSoma(ok)*100)/100,a:Math.round(nfSoma(ab)*100)/100,ac}});
+  return MESES.map((nome,i)=>{const ref=nfAnoRef()+'-'+String(i+1).padStart(2,'0'),v=Math.round(nfSoma(nfLinhas(ref,k).filter(x=>x.ok))*100)/100;ac=Math.round((ac+v)*100)/100;return{nome,v,ac}});
 }
-const nfTot=(l,c)=>Math.round(l.reduce((s,m)=>s+m[c],0)*100)/100;
+const nfTot=l=>l[11].ac;
 const nfAnos=()=>nfEmps().filter(e=>!nemp||e.k===nemp).map(e=>({...e,l:nfMeses(e.k)}));
 const reais=v=>v?money(v):'-';
-const NACAB=['Mês','Notas','Emitido','Em aberto','Acumulado'];
-const nfAnoLinhas=l=>[...l.map(m=>[m.nome,m.n||'-',reais(m.v),reais(m.a),reais(m.ac)]),['Total de '+nfAnoRef(),nfTot(l,'n'),money(nfTot(l,'v')),money(nfTot(l,'a')),money(nfTot(l,'v'))]];
+const NACAB=['Mês','Notas emitidas','Acumulado'];
+const nfAnoLinhas=l=>[...l.map(m=>[m.nome,reais(m.v),reais(m.ac)]),['Total de '+nfAnoRef(),money(nfTot(l)),money(nfTot(l))]];
 function renderNfAno(){
-  const y=nfAnoRef(),es=nfAnos(),em=es.reduce((s,e)=>s+nfTot(e.l,'v'),0),ab=es.reduce((s,e)=>s+nfTot(e.l,'a'),0),tem=em>0||ab>0;
+  const y=nfAnoRef(),es=nfAnos(),em=es.reduce((s,e)=>s+nfTot(e.l),0);
   $('#fref b').textContent=y;
   $('#nemp').innerHTML=[{k:'',curto:'Todas'},...nfEmps()].map(({k,curto})=>`<button type="button" data-e="${esc(k)}" class="${k===nemp?'on':''}" aria-pressed="${k===nemp}">${esc(curto)}</button>`).join('');
-  $('#nexa').innerHTML=finBotoes(tem?1:0);
-  $('#natot').textContent='Acumulado de '+y+': '+money(em)+' emitidos'+(ab?' · '+money(ab)+' em aberto':'');
+  $('#nexa').innerHTML=finBotoes(1);
+  $('#natot').textContent='Acumulado de '+y+': '+money(em);
   const tab=(cab,lin)=>`<div class="nax"><table class="na"><thead><tr>${cab.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${lin.map(r=>`<tr>${r.map((v,i)=>i?`<td>${esc(v)}</td>`:`<th scope="row">${esc(v)}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-  $('#nalist').innerHTML=es.map(e=>`<section class="fg2"><h2>${esc(e.nome)}<button type="button" class="ren" data-np="${esc(e.k)}" aria-label="Imprimir o acumulado de ${esc(e.nome)} em PDF" ${nfTot(e.l,'v')||nfTot(e.l,'a')?'':'disabled'}>Imprimir (PDF)</button><small class="nt2">${esc(money(nfTot(e.l,'v')))}</small>${e.cnpj?`<small class="ncn">CNPJ ${esc(e.cnpj)}</small>`:''}</h2>${tab(NACAB,nfAnoLinhas(e.l))}</section>`).join('');
+  $('#nalist').innerHTML=es.map(e=>`<section class="fg2"><h2>${esc(e.nome)}<button type="button" class="ren" data-np="${esc(e.k)}" aria-label="Imprimir o acumulado de ${esc(e.nome)} em PDF">Imprimir (PDF)</button><small class="nt2">${esc(money(nfTot(e.l)))}</small>${e.cnpj?`<small class="ncn">CNPJ ${esc(e.cnpj)}</small>`:''}</h2>${tab(NACAB,nfAnoLinhas(e.l))}</section>`).join('');
 }
 $('#nalist').addEventListener('click',async e=>{
   const b=e.target.closest('[data-np]');if(!b)return;b.disabled=true;
@@ -1475,15 +1474,15 @@ async function nfAnoPdf(k=nemp){
       const s=doc.splitTextToSize(String(v),L[i]-2);s.forEach((z,n)=>{const ty=y+h/2+1.2+(n-(s.length-1)/2)*3.4;i?doc.text(z,X[i]+L[i]-1.5,ty,{align:'right'}):doc.text(z,X[i]+1.5,ty)})});y+=h};
     linha(cab,10,[225,225,225],true);lin.forEach((r,i)=>linha(r,8,i===lin.length-1?[225,225,225]:null,i===lin.length-1));doc.setDrawColor(0);
   };
-  for(const e of es)folha(e.nome,e.cnpj?'CNPJ '+e.cnpj:'',NACAB,nfAnoLinhas(e.l),[42,20,40,40,40]);
+  for(const e of es)folha(e.nome,e.cnpj?'CNPJ '+e.cnpj:'',NACAB,nfAnoLinhas(e.l),[62,60,60]);
   rodape(doc);
   return new File([doc.output('blob')],nfAnoArq(k)+'.pdf',{type:'application/pdf'});
 }
 function nfAnoXlsx(){
   const es=nfAnos(),n=NACAB.length,ench=r=>[...r,...Array(n-r.length).fill('')],rows=[ench(['Acumulado de notas fiscais - '+nfAnoRef()])],est=[1];
   const bloco=(t,cab,lin)=>{rows.push(ench(['']),ench([t]),ench(cab));est.push(0,1,2);lin.forEach((r,i)=>{rows.push(ench(r));est.push(i===lin.length-1?2:4)})};
-  for(const e of es)bloco(e.nome+(e.cnpj?' - CNPJ '+e.cnpj:''),NACAB,[...e.l.map(m=>[m.nome,m.n,m.v,m.a,m.ac]),['TOTAL',nfTot(e.l,'n'),nfTot(e.l,'v'),nfTot(e.l,'a'),nfTot(e.l,'v')]]);
-  return new File([XL.toXLSX(rows,Array.from({length:n-1},(_,i)=>i+1),{larguras:[28,...Array(n-1).fill(16)],estilos:est})],nfAnoArq()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  for(const e of es)bloco(e.nome+(e.cnpj?' - CNPJ '+e.cnpj:''),NACAB,[...e.l.map(m=>[m.nome,m.v,m.ac]),['TOTAL',nfTot(e.l),nfTot(e.l)]]);
+  return new File([XL.toXLSX(rows,Array.from({length:n-1},(_,i)=>i+1),{larguras:[50,20,20],estilos:est})],nfAnoArq()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 finExporta('#nexa',()=>'nfa'+nref+nemp,()=>nfAnoPdf(),nfAnoXlsx,()=>nfAnoArq());
 
