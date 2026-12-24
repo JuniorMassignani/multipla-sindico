@@ -1206,7 +1206,7 @@ finExporta('#aexp',()=>'api'+agr,apiPdf,apiXlsx,apiArq);
 //   'mult' = honorários dos condomínios. nfC: quem recebe nota e o valor atual (repete todo mês); nfM: a nota de cada mês
 //   'seg'  = comissões das seguradoras. nfS: seguradoras; nfN: as notas de cada mês (o valor muda; pode haver mais de uma por seguradora)
 //   outras = empresas de nfE, com a lista em nfS (campo empresa): serviço e valor que repete todo mês; as notas também ficam em nfN
-const nfEmps=()=>[{k:'seg',nome:'CC LANGARO SEGUROS',curto:'Seguros'},{k:'mult',nome:'MÚLTIPLA CONDOMÍNIOS (CC LANGARO)',curto:'Condomínios'},...[...nfE].sort(porOrdem).map(e=>({k:e.id,nome:e.nome,curto:e.curto||e.nome,cnpj:e.cnpj,e}))];
+const nfEmps=()=>[{k:'mult',nome:'MÚLTIPLA CONDOMÍNIO (CC LANGARO CONDOMÍNIOS)',curto:'Condomínios'},{k:'seg',nome:'MÚLTIPLA SEGUROS (CC LANGARO SEGUROS)',curto:'Seguros'},...[...nfE].sort(porOrdem).map(e=>({k:e.id,nome:e.nome,curto:e.curto||e.nome,cnpj:e.cnpj,e}))];
 const nfEmp=k=>nfEmps().find(e=>e.k===k);
 const nfQuem=k=>k==='seg'?'Seguradora':'Condomínio';
 const nfServs=k=>[...new Set(nfS.filter(f=>f.empresa===k).sort(porOrdem).map(f=>f.servico||''))];
