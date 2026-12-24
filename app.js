@@ -902,6 +902,7 @@ function renderFin(){
   const ctl=fsec==='ctl',q=semAc($('#fq').value).trim().toLowerCase(),acha=(...t)=>!q||semAc(t.join(' ')).toLowerCase().includes(q);
   for(const b of $('#fsec').children){b.hidden=!pode.includes(b.dataset.fs);b.classList.toggle('on',b.dataset.fs===fsec);b.setAttribute('aria-pressed',b.dataset.fs===fsec)}
   $('#fctl').hidden=!ctl;$('#fcts').hidden=fsec!=='cts';$('#fapi').hidden=fsec!=='api';$('#fnf').hidden=fsec!=='nf';$('#face').hidden=fsec!=='ace';$('#fref').hidden=!ctl&&fsec!=='nf';
+  const ano=fsec==='nf'&&nvis==='ano';$('#fq').hidden=ano;$('#fref [data-mv="-1"]').setAttribute('aria-label',ano?'Ano anterior':'Mês anterior');$('#fref [data-mv="1"]').setAttribute('aria-label',ano?'Próximo ano':'Próximo mês');
   $('#fq').placeholder=fsec==='cts'?'Buscar conta':fsec==='nf'?'Buscar condomínio ou seguradora':fsec==='ace'?'Buscar condomínio ou empresa':'Buscar condomínio';
   if(!ctl){fsec==='api'?renderApi(acha):fsec==='nf'?renderNf(acha):fsec==='ace'?renderAce(acha):renderContas(acha);return}
   $('#fref b').textContent=refName(fref);
@@ -941,7 +942,7 @@ async function finOk(id){
 }
 $('#fsec').addEventListener('click',e=>{const b=e.target.closest('[data-fs]');if(b){fsec=b.dataset.fs;ever.clear();$('#fq').value='';renderFin()}});
 $('#fq').addEventListener('input',renderFin);
-$('#fref').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;const anda=+b.dataset.mv>0?nextRef:prevRef;if(fsec==='nf')nref=anda(nref);else fref=anda(fref);renderFin()});
+$('#fref').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;const anda=+b.dataset.mv>0?nextRef:prevRef;if(fsec==='nf')nref=nvis==='ano'?+nref.slice(0,4)+ +b.dataset.mv+nref.slice(4):anda(nref);else fref=anda(fref);renderFin()});
 $('#fres').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){fresp=b.dataset.r;renderFin()}});
 $('#fpend').addEventListener('change',e=>{fpend=e.target.checked;renderFin()});
 $('#flist').addEventListener('click',e=>{const n=e.target.closest('[data-ren]');if(n){openNome(n.dataset.ren,true);return}
@@ -1209,7 +1210,7 @@ const nfEmps=()=>[{k:'seg',nome:'CC LANGARO SEGUROS',curto:'Seguros'},{k:'mult',
 const nfEmp=k=>nfEmps().find(e=>e.k===k);
 const nfQuem=k=>k==='seg'?'Seguradora':'Condomínio';
 const nfServs=k=>[...new Set(nfS.filter(f=>f.empresa===k).sort(porOrdem).map(f=>f.servico||''))];
-let nref=null,npend=false,nemp='',ned=null,nalvo=null;
+let nref=null,npend=false,nemp='',nvis='mes',ned=null,nalvo=null;
 const nfMes=(id,ref)=>nfM.find(m=>m.condominio_id===id&&m.referencia===ref);
 const nfNotas=(id,ref)=>nfN.filter(m=>m.cliente_id===id&&m.referencia===ref).sort((a,b)=>a.seq-b.seq);
 const vale=(f,ref)=>f.inicio<=ref&&(!f.fim||ref<f.fim);
@@ -1240,6 +1241,8 @@ const nfLinhaHtml=x=>`<div class="fl nl${x.ok?' ok':''}" data-id="${esc(x.k)}">
 let ndes=false; // redesenhando: o campo que sai da tela não conta como "terminou de digitar"
 function renderNf(acha){
   if(!nref)nref=curRef();$('#fref b').textContent=refName(nref);if(nemp&&!nfEmp(nemp))nemp='';
+  const ano=nvis==='ano';for(const b of $('#nvis').children){b.classList.toggle('on',b.dataset.v===nvis);b.setAttribute('aria-pressed',b.dataset.v===nvis)}
+  $('#nmes').hidden=$('#npl').hidden=$('#nexp').hidden=ano;$('#nano').hidden=$('#nexa').hidden=!ano;if(ano){renderNfAno();return}
   const l=nfLinhas(nref,nemp),c=nfConta(l),ok=c.filter(x=>x.ok),pdf=l.filter(x=>x.m.pdf).length;
   $('#nemp').innerHTML=[{k:'',curto:'Todas'},...nfEmps()].map(({k,curto})=>{const t=nfConta(nfLinhas(nref,k));return`<button type="button" data-e="${k}" class="${k===nemp?'on':''}" aria-pressed="${k===nemp}">${esc(curto)} <small>${t.filter(x=>x.ok).length}/${t.length}</small></button>`}).join('');
   $('#npend').checked=npend;
@@ -1432,6 +1435,65 @@ async function nfPdf(){
   return new File([doc.output('blob')],nfArq()+'.pdf',{type:'application/pdf'});
 }
 finExporta('#nexp',()=>'nf'+nref+nemp,nfPdf,nfXlsx,nfArq);
+
+// Acumulado: total das notas de cada mês e do ano, por empresa. Emitido = notas marcadas como emitidas.
+$('#nvis').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){nvis=b.dataset.v;$('#fq').value='';renderFin()}});
+const nfAnoRef=()=>nref.slice(0,4);
+// os doze meses de uma empresa; "em aberto" só até o mês atual, porque os próximos ainda não têm nota a emitir
+function nfMeses(k){
+  let ac=0;
+  return MESES.map((nome,i)=>{const ref=nfAnoRef()+'-'+String(i+1).padStart(2,'0'),l=nfConta(nfLinhas(ref,k)),ok=l.filter(x=>x.ok),ab=ref<=curRef()?l.filter(x=>!x.ok):[];
+    ac=Math.round((ac+nfSoma(ok))*100)/100;return{nome,n:ok.length,v:Math.round(nfSoma(ok)*100)/100,a:Math.round(nfSoma(ab)*100)/100,ac}});
+}
+const nfTot=(l,c)=>Math.round(l.reduce((s,m)=>s+m[c],0)*100)/100;
+const nfAnos=()=>nfEmps().filter(e=>!nemp||e.k===nemp).map(e=>({...e,l:nfMeses(e.k)}));
+const reais=v=>v?money(v):'-';
+const NACAB=['Mês','Notas','Emitido','Em aberto','Acumulado'];
+const nfAnoLinhas=l=>[...l.map(m=>[m.nome,m.n||'-',reais(m.v),reais(m.a),reais(m.ac)]),['Total de '+nfAnoRef(),nfTot(l,'n'),money(nfTot(l,'v')),money(nfTot(l,'a')),money(nfTot(l,'v'))]];
+// todas as empresas lado a lado, só com o que foi emitido
+const nfResumo=es=>{const soma=i=>es.reduce((s,e)=>s+e.l[i].v,0),t=es.map(e=>nfTot(e.l,'v'));let ac=0;
+  return{cab:['Mês',...es.map(e=>e.curto),'Total do mês','Acumulado'],lin:[...MESES.map((nome,i)=>{ac+=soma(i);return[nome,...es.map(e=>reais(e.l[i].v)),reais(soma(i)),reais(ac)]}),['Total de '+nfAnoRef(),...t.map(money),money(t.reduce((s,v)=>s+v,0)),money(ac)]]}};
+function renderNfAno(){
+  const y=nfAnoRef(),es=nfAnos(),em=es.reduce((s,e)=>s+nfTot(e.l,'v'),0),ab=es.reduce((s,e)=>s+nfTot(e.l,'a'),0),tem=em>0||ab>0;
+  $('#fref b').textContent=y;
+  $('#nemp').innerHTML=[{k:'',curto:'Todas'},...nfEmps()].map(({k,curto})=>`<button type="button" data-e="${esc(k)}" class="${k===nemp?'on':''}" aria-pressed="${k===nemp}">${esc(curto)}</button>`).join('');
+  $('#nexa').innerHTML=finBotoes(tem?1:0);
+  $('#natot').textContent='Acumulado de '+y+': '+money(em)+' emitidos'+(ab?' · '+money(ab)+' em aberto':'');
+  const tab=(cab,lin)=>`<div class="nax"><table class="na"><thead><tr>${cab.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${lin.map(r=>`<tr>${r.map((v,i)=>i?`<td>${esc(v)}</td>`:`<th scope="row">${esc(v)}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const r=nfResumo(es);
+  $('#nalist').innerHTML=(es.length>1?`<section class="fg2"><h2>Todas as empresas<small class="nt2">${esc(money(em))}</small></h2>${tab(r.cab,r.lin)}</section>`:'')+
+    es.map(e=>`<section class="fg2"><h2>${esc(e.nome)}<button type="button" class="ren" data-np="${esc(e.k)}" aria-label="Imprimir o acumulado de ${esc(e.nome)} em PDF" ${nfTot(e.l,'v')||nfTot(e.l,'a')?'':'disabled'}>Imprimir (PDF)</button><small class="nt2">${esc(money(nfTot(e.l,'v')))}</small>${e.cnpj?`<small class="ncn">CNPJ ${esc(e.cnpj)}</small>`:''}</h2>${tab(NACAB,nfAnoLinhas(e.l))}</section>`).join('');
+}
+$('#nalist').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-np]');if(!b)return;b.disabled=true;
+  try{baixar(await nfAnoPdf(b.dataset.np));toast('PDF baixado')}catch(err){console.warn(err);toast('Não foi possível gerar o arquivo',4000)}finally{b.disabled=false}
+});
+const nfAnoArq=(k=nemp)=>'Acumulado de NF'+nfaSuf(k)+' - '+nfAnoRef();
+// uma página por empresa; com todas, a primeira é o resumo
+async function nfAnoPdf(k=nemp){
+  const{doc,lg}=await novoPDF(),es=nfAnos().filter(e=>!k||e.k===k);let pag=0;
+  const folha=(t,sub,cab,lin,L)=>{
+    if(pag++)doc.addPage();cabec(doc,lg,'ACUMULADO DE NOTAS FISCAIS');doc.setFont('courier','normal');doc.setFontSize(9);doc.text(nfAnoRef(),105,42,{align:'center'});
+    let y=52;doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(doc.splitTextToSize(t,182)[0],14,y);y+=5;if(sub){doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(sub,14,y);y+=5}
+    const X=L.map((_,i)=>14+L.slice(0,i).reduce((s,w)=>s+w,0)),f=cab.length>7?6.5:cab.length>5?7.5:9;doc.setDrawColor(120);doc.setLineWidth(.15);
+    const linha=(r,h,cor,neg)=>{doc.setFont('helvetica',neg?'bold':'normal');doc.setFontSize(f);r.forEach((v,i)=>{if(cor){doc.setFillColor(...cor);doc.rect(X[i],y,L[i],h,'FD')}else doc.rect(X[i],y,L[i],h);
+      const s=doc.splitTextToSize(String(v),L[i]-2);s.forEach((z,n)=>{const ty=y+h/2+1.2+(n-(s.length-1)/2)*3.4;i?doc.text(z,X[i]+L[i]-1.5,ty,{align:'right'}):doc.text(z,X[i]+1.5,ty)})});y+=h};
+    linha(cab,10,[225,225,225],true);lin.forEach((r,i)=>linha(r,8,i===lin.length-1?[225,225,225]:null,i===lin.length-1));doc.setDrawColor(0);
+  };
+  if(es.length>1){const r=nfResumo(es),w=156/(r.cab.length-1);folha('TODAS AS EMPRESAS','Notas emitidas',r.cab,r.lin,[26,...r.cab.slice(1).map(()=>w)])}
+  for(const e of es)folha(e.nome,e.cnpj?'CNPJ '+e.cnpj:'',NACAB,nfAnoLinhas(e.l),[42,20,40,40,40]);
+  rodape(doc);
+  return new File([doc.output('blob')],nfAnoArq(k)+'.pdf',{type:'application/pdf'});
+}
+function nfAnoXlsx(){
+  const es=nfAnos(),n=Math.max(5,es.length>1?es.length+3:0),ench=r=>[...r,...Array(n-r.length).fill('')],rows=[ench(['Acumulado de notas fiscais - '+nfAnoRef()])],est=[1];
+  const bloco=(t,cab,lin)=>{rows.push(ench(['']),ench([t]),ench(cab));est.push(0,1,2);lin.forEach((r,i)=>{rows.push(ench(r));est.push(i===lin.length-1?2:4)})};
+  if(es.length>1){let ac=0;const s=i=>nfTot(es.map(e=>e.l[i]),'v'),t=es.map(e=>nfTot(e.l,'v')),tt=Math.round(t.reduce((x,v)=>x+v,0)*100)/100;
+    bloco('Todas as empresas (emitido)',nfResumo(es).cab,[...MESES.map((nome,i)=>{ac=Math.round((ac+s(i))*100)/100;return[nome,...es.map(e=>e.l[i].v),s(i),ac]}),['TOTAL',...t,tt,tt]])}
+  for(const e of es)bloco(e.nome+(e.cnpj?' - CNPJ '+e.cnpj:''),NACAB,[...e.l.map(m=>[m.nome,m.n,m.v,m.a,m.ac]),['TOTAL',nfTot(e.l,'n'),nfTot(e.l,'v'),nfTot(e.l,'a'),nfTot(e.l,'v')]]);
+  return new File([XL.toXLSX(rows,Array.from({length:n-1},(_,i)=>i+1),{larguras:[28,...Array(n-1).fill(16)],estilos:est})],nfAnoArq()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+finExporta('#nexa',()=>'nfa'+nref+nemp,()=>nfAnoPdf(),nfAnoXlsx,()=>nfAnoArq());
 
 // Acesso Manut Elevador: onde e como buscar o boleto de manutenção de cada condomínio.
 //   tipo 'condo' = uma linha do quadro; tipo 'portal' = site e acesso geral de uma empresa, que serve para todos os grupos
